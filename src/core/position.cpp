@@ -39,16 +39,16 @@ void Position::setSideToMove(Color sideToMove) {
 }
 
 void Position::setEnPassantSquare(SquareIndex enPassentSquare) {
-    this->enPassantSquare = enPassantSquare;
+    this->enPassantSquare = enPassentSquare;
 }
 
 void Position::setHalfMoveCount(uint8_t halfMovecount) {
-    this->halfMoveCount = halfMoveCount;
+    this->halfMoveCount = halfMovecount;
 
 }
 
 void Position::setFullMoveCount(uint8_t fullMovecount) {
-    this->fullMoveCount = fullMoveCount;
+    this->fullMoveCount = fullMovecount;
 }
 
 bool Position::isSquareOccupied(SquareIndex squareIndex) {

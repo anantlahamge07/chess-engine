@@ -14,7 +14,7 @@ void Board::movePiece(SquareIndex from, SquareIndex to) {
     this->board[to.square] = piece;
 }
 bool Board::is_inBound(uint8_t x) const {
-    return (x >= 0 && x < 64);
+    return x < 64;
 }
 void Board::removePiece(SquareIndex squareIndex) {
     this->board[squareIndex.square] = EmptyPiece;

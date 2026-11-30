@@ -22,7 +22,7 @@ void MoveGenerator::generatePseudoLegalMoves(const Position &position) {
             generatePawnMoves();
             break;
         case PieceType::KNIGHT:
-            generateKingMoves();
+            generateKnightMoves();
             break;
         case PieceType::QUEEN:
             generateQueenMoves();

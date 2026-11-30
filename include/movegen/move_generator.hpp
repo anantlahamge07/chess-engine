@@ -27,5 +27,5 @@ class MoveGenerator {
         // helper functions, which will make our life easier
         void addMove(Move move);
         bool isFriendlyPiece(const Position &postion, SquareIndex squareIndex);
-        bool MoveGenerator::isSquareEmpty(const Position &position, SquareIndex suqareIndex);
-}
+        bool isSquareEmpty(const Position &position, SquareIndex suqareIndex);
+};
