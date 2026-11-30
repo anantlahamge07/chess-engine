@@ -29,21 +29,96 @@ The project is currently in its foundational stage.
 6. Develop move evaluation and search.
 7. Add tests and a playing interface.
 
+## Architecture
+
+The engine is planned as a set of layers. Each layer depends only on the layers below it, and each one is implemented and tested before the next one is built on top of it. Interfaces for the upper layers (evaluation, search, UCI) are only written once the lower layers have settled.
+
+```text
+                ┌──────────────────────────┐
+                │           UCI            │  talks to chess GUIs
+                └────────────┬─────────────┘
+                ┌────────────▼─────────────┐
+                │          Search          │  picks the best move
+                └──────┬────────────┬──────┘
+          ┌────────────▼───┐    ┌───▼────────────┐
+          │   Evaluation   │    │  Legal moves   │
+          └────────┬───────┘    └───┬────────────┘
+                   │      ┌─────────▼──────────┐       ┌─────────┐
+                   │      │  Make / unmake     │◄──────│  Perft  │  (testing)
+                   │      │  + attack detection│       └─────────┘
+                   │      └─────────┬──────────┘
+                   │      ┌─────────▼──────────┐
+                   │      │ Pseudo-legal moves │
+                   │      └─────────┬──────────┘
+                ┌──▼────────────────▼──────────┐   ┌───────┐
+                │   Core: types, square,        │◄──│  FEN  │
+                │   Board, Position             │   └───────┘
+                └───────────────────────────────┘
+```
+
+### Modules
+
+| Module | Responsibility | Depends on | Status |
+|---|---|---|---|
+| **core/types** | Basic types: `Color`, `PieceType`, `Piece`, `SquareIndex`, `Move`, `MoveFlags`, castling rights | — | Done |
+| **core/square** | Converting between square indices, files/ranks and algebraic notation (`"e4"`) | types | Done |
+| **core/board** | Which piece stands on each of the 64 squares; place, move, remove, clear | types | Done (initial setup TODO) |
+| **core/position** | Board plus game state: side to move, castling rights, en passant square, move counters | board | Partly done |
+| **fen** | Load a `Position` from a FEN string and write it back out; also used for the starting position | position, square | Planned |
+| **movegen** | Generate pseudo-legal moves for the side to move (moves that follow piece rules but may leave the king in check) | position | In progress |
+| **make / unmake** | `makeMove` applies a move to a `Position`; `unmakeMove` restores it exactly using saved state (captured piece, old castling rights, en passant square, halfmove clock) | position, types | Planned |
+| **attacks** | `isSquareAttacked(square, byColor)`, used for check detection and castling legality | position | Planned |
+| **legal moves** | Filter pseudo-legal moves: make the move, reject it if the own king is attacked, unmake it | movegen, make/unmake, attacks | Planned |
+| **perft** | Count all move sequences to a given depth and compare with known reference numbers to verify move generation | legal moves, fen | Planned |
+| **eval** | Score a position from the side to move's point of view (material first, then piece-square tables) | position | Planned |
+| **search** | Find the best move: minimax → alpha-beta → move ordering, iterative deepening, transposition table | legal moves, eval | Planned |
+| **uci** | Universal Chess Interface, so the engine can be used in GUIs such as Cute Chess or Arena | search, fen | Planned |
+
+### Main flow
+
+```text
+GUI ──"position fen ... moves ..."──► UCI ──► FEN ──► Position
+GUI ──"go"──────────────────────────► UCI ──► Search
+                                               │  for each candidate:
+                                               │    legal moves → makeMove
+                                               │    → eval / recurse → unmakeMove
+GUI ◄──"bestmove e2e4"──────────────── UCI ◄───┘
+```
+
+### Design decisions to settle
+
+These choices affect several modules, so they should be decided before the layer that depends on them is written:
+
+- **Board edges in move generation** (before writing piece moves): with `a1 = 0` indexing, adding an offset can wrap around the board (a knight on h1 + 10 lands on b3). Either check file/rank before and after each step, or use a padded board (10×12 or 0x88).
+- **Move generator interface** (before writing piece moves): a stateless function such as `std::vector<Move> generatePseudoLegalMoves(const Position&)`, with per-piece helpers taking `(position, fromSquare, moves&)`.
+- **"No en passant square" value** (before FEN): a sentinel index such as `64`, or `std::optional<SquareIndex>`.
+- **Undo information** (before make/unmake): what `unmakeMove` needs to restore, stored in a small `UndoInfo` struct or on a stack inside `Position`.
+- **Bitboards** (after perft passes): a possible later optimisation; the mailbox board is kept until correctness is verified.
+
+### Testing strategy
+
+- Unit tests for square conversion and FEN round-trips (parse → write → compare).
+- **Perft** as the main correctness check for move generation. Reference values from the starting position: depth 1 = 20, depth 2 = 400, depth 3 = 8,902, depth 4 = 197,281. Further reference positions ("Kiwipete" and others) cover castling, en passant and promotion.
+
 ## Project structure
 
 ```text
 .
 ├── include/
-│   └── core/
-│       ├── board.hpp
-│       ├── position.hpp
-│       ├── square.hpp
-│       └── types.hpp
+│   ├── core/
+│   │   ├── board.hpp
+│   │   ├── position.hpp
+│   │   ├── square.hpp
+│   │   └── types.hpp
+│   └── movegen/
+│       └── move_generator.hpp
 ├── src/
-│   └── core/
-│       ├── board.cpp
-│       ├── position.cpp
-│       └── square.cpp
+│   ├── core/
+│   │   ├── board.cpp
+│   │   ├── position.cpp
+│   │   └── square.cpp
+│   └── movegen/
+│       └── move_generator.cpp
 └── main.cpp
 ```
 
