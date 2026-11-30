@@ -2,6 +2,11 @@
 
 A chess engine written in **C++**. The project is being developed incrementally, starting with the core board and position representation before moving on to move generation and chess rules.
 
+## Goals
+
+- **Build a powerful engine** — the long-term goal is an engine that plays strong chess, not just legal chess. That means fast and correct move generation, a deep and efficient search, and a strong evaluation.
+- **Explore deep reinforcement learning** — later on, the engine may be extended with deep RL: a neural network that evaluates positions (and suggests moves), trained through self-play, in the spirit of AlphaZero / Leela Chess Zero.
+
 ## Project status
 
 The project is currently in its foundational stage.
@@ -28,6 +33,7 @@ The project is currently in its foundational stage.
 5. Add position notation support (FEN) and move execution/undo.
 6. Develop move evaluation and search.
 7. Add tests and a playing interface.
+8. *Later:* explore deep reinforcement learning — a neural-network evaluation trained through self-play.
 
 ## Architecture
 
@@ -94,6 +100,7 @@ These choices affect several modules, so they should be decided before the layer
 - **"No en passant square" value** (before FEN): a sentinel index such as `64`, or `std::optional<SquareIndex>`.
 - **Undo information** (before make/unmake): what `unmakeMove` needs to restore, stored in a small `UndoInfo` struct or on a stack inside `Position`.
 - **Bitboards** (after perft passes): a possible later optimisation; the mailbox board is kept until correctness is verified.
+- **Deep RL** (after search works): a neural network could replace or complement the hand-written `eval` module, and its move suggestions could guide the search. Because `eval` sits behind a clear interface and the engine already has legal move generation and make/unmake, a self-play training loop can reuse those layers. Keeping move generation fast matters here, since self-play needs millions of positions.
 
 ### Testing strategy
 
