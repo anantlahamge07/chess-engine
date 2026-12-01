@@ -1,5 +1,7 @@
-#include "../../include/core/board.hpp"
+#include "core/board.hpp"
+#include "core/square.hpp"
 #include <cstddef>
+#include <cctype>
 
 
 void Board::placePiece(Piece piece, SquareIndex squareIndex) {
@@ -32,5 +34,79 @@ bool Board::is_occupied(SquareIndex squareIndex) {
 }
 // TODO: implement me
 void Board::setupInitialBoard() {
+    // so that it also works on an in game board
+    this->clearBoard();
+    std::array<PieceType, 8> backRank = {PieceType::ROOK, PieceType::KNIGHT, PieceType::BISHOP, PieceType::QUEEN, PieceType::KING, PieceType::BISHOP, PieceType::KNIGHT, PieceType::ROOK};
+
+    for (size_t file = 0; file < 8; file++)
+    {
+        SquareIndex sq1 = getSquareIndex(files[file], 1);
+        SquareIndex sq2 = getSquareIndex(files[file], 2);
+        SquareIndex sq3 = getSquareIndex(files[file], 7);
+        SquareIndex sq4 = getSquareIndex(files[file], 8);
+        Piece blackPiece;
+        Piece whitePiece;
+        Piece blackPawn;
+        Piece whitePawn;
+        blackPiece.color = Color::BLACK;
+        blackPiece.type = backRank[file];
+        whitePiece.color = Color::WHITE;
+        whitePiece.type = backRank[file];
+        blackPawn.color = Color::BLACK;
+        blackPawn.type = PieceType::PAWN;
+        whitePawn.color = Color::WHITE;
+        whitePawn.type = PieceType::PAWN;
+
+        this->placePiece(whitePiece, sq1);
+        this->placePiece(whitePawn, sq2);
+        this->placePiece(blackPawn, sq3);
+        this->placePiece(blackPiece, sq4);
+    }
+    
+
     return;
+}
+
+// TODO: implement me
+void Board::printBoard() const {
+    for (size_t rank = 8; rank >= 1; rank--)
+    {
+        std::cout << rank << " ";
+        for (size_t j = 0; j < 8; j++)
+        {
+            char file = files[j];
+            SquareIndex squareIndex = getSquareIndex(file, rank);
+            Piece piece = retrievePiece(squareIndex);
+            char p = this->pieceToChar(piece);
+            if (piece.color == Color::BLACK) {
+                char text = std::tolower(p);
+                std::cout << text << " ";
+            } else {
+                std::cout << p << " ";
+            }
+        }
+        std::cout << "\n";
+
+    }
+    std::cout << "  a b c d e f g h\n";
+}
+
+char Board::pieceToChar(Piece piece) const {
+    switch (piece.type)
+        {
+        case PieceType::BISHOP:
+            return 'B';
+        case PieceType::PAWN:
+            return 'P';
+        case PieceType::KNIGHT:
+            return 'N';
+        case PieceType::QUEEN:
+            return 'Q';
+        case PieceType::KING:
+            return 'K';
+        case PieceType::ROOK:
+            return 'R';
+        default:
+            return '.';
+        }
 }

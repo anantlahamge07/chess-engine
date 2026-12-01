@@ -60,5 +60,6 @@ struct Move {
     MoveFlags moveFlags;
 };
 
+// TODO:: implement me
 // // represents 64 squares using a 64 bit integer
 // uint64_t bitBoard;

@@ -1,7 +1,7 @@
 #pragma once
 #include "types.hpp"
 #include <array>
-
+#include <iostream>
 
 
 class Board {
@@ -27,4 +27,8 @@ class Board {
         bool is_occupied(SquareIndex squareIndex);
 
         void setupInitialBoard();
+
+        void printBoard() const;
+
+        char pieceToChar(Piece piece) const;
 };
