@@ -10,22 +10,17 @@ class MoveGenerator {
     public:
     
         MoveGenerator() = default;
-    
         void generatePseudoLegalMoves(const Position &position);
     
     private:
 
-        std::vector<Move> generatedMoves{};
-        Color color;
         void generatePawnMoves();
-        void generateKnightMoves();
-        void generateBishopMoves();
-        void generateRookMoves();
-        void generateQueenMoves();
-        void generateKingMoves();
-        std::vector<Move> getGeneratedMoves() const;
-        // helper functions, which will make our life easier
-        void addMove(Move move);
+        void generateKnightMoves(Position& position, SquareIndex from, std::vector<Move>& moves);
+        void generateBishopMoves(Position& position, SquareIndex from, std::vector<Move>& moves);
+        void generateRookMoves(Position& position, SquareIndex from, std::vector<Move>& moves);
+        void generateQueenMoves(Position& position, SquareIndex from, std::vector<Move>& moves);
+        void generateKingMoves(Position& position, SquareIndex from, std::vector<Move>& moves);
+        
         bool isFriendlyPiece(const Position &postion, SquareIndex squareIndex);
         bool isSquareEmpty(const Position &position, SquareIndex suqareIndex);
 };
