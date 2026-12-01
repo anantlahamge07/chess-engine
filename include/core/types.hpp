@@ -43,6 +43,7 @@ constexpr Piece EmptyPiece{
 struct SquareIndex {
     uint8_t square;
 };
+constexpr SquareIndex NO_SQUARE{64};
 
 // flags for special moves
 enum class MoveFlags {
