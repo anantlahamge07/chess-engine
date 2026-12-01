@@ -3,8 +3,8 @@
 
 
 
-Position::Position(): initialPosition(true), castlingRights(0x0F), board(), sideToMove(Color::WHITE), enPassantSquare(NO_SQUARE), halfMoveCount(0), fullMoveCount(1) {
-    this->board.setupInitialBoard();
+Position::Position() {
+    this->reset();
 }
 
 Board Position::getBoard() const {
@@ -56,5 +56,11 @@ bool Position::isSquareOccupied(SquareIndex squareIndex) {
 }
 
 void Position::reset() {
+    this->initialPosition = true;
+    this->castlingRights = 0x0F;
+    this->enPassantSquare = NO_SQUARE;
+    this->fullMoveCount = 1;
+    this->halfMoveCount = 0;
+    this->sideToMove = Color::WHITE;
     this->board.setupInitialBoard();
 }
