@@ -1,7 +1,44 @@
 #include "../../include/movegen/move_generator.hpp"
+#include "../../include/core/square.hpp"
+#include "../../include/core/types.hpp"
 
+constexpr const int knightOffsets[8][2] = {
+    {1, 2},
+    {2, 1},
+    {2, -1},
+    {1, -2},
+    {-1, -2},
+    {-2, -1},
+    {-2, 1},
+    {-1, 2}
+};
+
+constexpr int kingOffsets[8][2] = {
+    { 0, +1}, {+1, +1}, {+1,  0}, {+1, -1},
+    { 0, -1}, {-1, -1}, {-1,  0}, {-1, +1}
+};
+
+// Sliders: each offset is a DIRECTION, repeated until blocked
+constexpr int rookDirections[4][2] = {
+    { 0, +1},   // up
+    { 0, -1},   // down
+    {+1,  0},   // right
+    {-1,  0}    // left
+};
+
+constexpr int bishopDirections[4][2] = {
+    {+1, +1},   // up-right
+    {-1, +1},   // up-left
+    {+1, -1},   // down-right
+    {-1, -1}    // down-left
+};
+
+constexpr int queenDirections[8][2] = {
+    { 0, +1}, { 0, -1}, {+1,  0}, {-1,  0},   // rook
+    {+1, +1}, {-1, +1}, {+1, -1}, {-1, -1}    // bishop
+};
 std::vector<Move> MoveGenerator::generatePseudoLegalMoves(const Position &position) {
-    Board board = position.getBoard();
+    const Board& board = position.getBoard();
     std::vector<Move> moves;
     for (uint8_t i = 0; i < 64; i++)
     {
@@ -47,10 +84,36 @@ bool MoveGenerator::isFriendlyPiece(const Position &position, SquareIndex square
 bool MoveGenerator::isSquareEmpty(const Position &position, SquareIndex squareIndex) {
     return !(position.getBoard().is_occupied(squareIndex));
 }
+// first the jumpers(Knight and King)
+void MoveGenerator::generateKnightMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
+    uint8_t file = from.square % 8;
+    uint8_t rank = getRank(from);
+    for (const auto& offset: knightOffsets) {
+        uint8_t newFile = file + offset[0];
+        uint8_t newRank = rank + offset[1];
+        bool inBound = newFile <= 7 && newRank <= 8;
+        if (!inBound) {
+            continue;
+        }
+        SquareIndex to{(8 * (newRank - 1)) + newFile};
+        if (isFriendlyPiece(position, to) && !isSquareEmpty(postion, to)) {
+            continue;
+        }
+        Move move{
+            .from = from,
+            .to = to,
+            .moveFlags = MoveFlags::NONE,
+            .promotion = PieceType::NONE
+        };
+        moves.push_back(move);
+
+    }
+    
+}
 void  MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
     return;
 }
-void  MoveGenerator::generateKnightMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
+void  MoveGenerator::generateKingMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
     return;
 }
 void  MoveGenerator::generateBishopMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
@@ -60,9 +123,6 @@ void  MoveGenerator::generateRookMoves(const Position& position, SquareIndex fro
     return;
 }
 void  MoveGenerator::generateQueenMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
-    return;
-}
-void  MoveGenerator::generateKingMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
     return;
 }
         

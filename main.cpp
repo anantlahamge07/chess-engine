@@ -23,7 +23,6 @@ int main(int argc, char const *argv[])
     std::cout << static_cast<int>(position.getEnPassantSquare().square) << "\n";
     position.reset();
     position.getBoard().printBoard();
-    MoveGenerator moveGenerator;
     std::vector<Move> moves = MoveGenerator::generatePseudoLegalMoves(position);
     std::cout << "size of the generated moves' vector: "<<moves.size() << "\n"; 
     return 0;
