@@ -7,7 +7,7 @@ Position::Position() {
     this->reset();
 }
 
-Board Position::getBoard() const {
+const Board& Position::getBoard() const {
     return this->board;
 }
 

@@ -22,7 +22,7 @@ class Position {
         Position();
 
         // all the getters
-        Board getBoard() const;
+        const Board& getBoard() const;
 
         Color getSideToMove() const;
 

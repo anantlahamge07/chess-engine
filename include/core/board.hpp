@@ -24,7 +24,7 @@ class Board {
 
         void clearBoard();
 
-        bool is_occupied(SquareIndex squareIndex);
+        bool is_occupied(SquareIndex squareIndex) const;
 
         void setupInitialBoard();
 

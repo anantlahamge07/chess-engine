@@ -29,7 +29,7 @@ Piece Board::retrievePiece(SquareIndex squareIndex) const {
     return this->board[squareIndex.square];
 }
 
-bool Board::is_occupied(SquareIndex squareIndex) {
+bool Board::is_occupied(SquareIndex squareIndex) const {
     return this->board[squareIndex.square].type != PieceType::NONE;
 }
 void Board::setupInitialBoard() {
