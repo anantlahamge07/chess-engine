@@ -47,7 +47,7 @@ void Position::setHalfMoveCount(uint8_t halfMovecount) {
 
 }
 
-void Position::setFullMoveCount(uint8_t fullMovecount) {
+void Position::setFullMoveCount(uint32_t fullMovecount) {
     this->fullMoveCount = fullMovecount;
 }
 

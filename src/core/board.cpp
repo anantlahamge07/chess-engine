@@ -32,7 +32,6 @@ Piece Board::retrievePiece(SquareIndex squareIndex) const {
 bool Board::is_occupied(SquareIndex squareIndex) {
     return this->board[squareIndex.square].type != PieceType::NONE;
 }
-// TODO: implement me
 void Board::setupInitialBoard() {
     // so that it also works on an in game board
     this->clearBoard();
@@ -67,11 +66,10 @@ void Board::setupInitialBoard() {
     return;
 }
 
-// TODO: implement me
 void Board::printBoard() const {
     for (size_t rank = 8; rank >= 1; rank--)
     {
-        std::cout << rank << " ";
+        std::cout << rank << "| ";
         for (size_t j = 0; j < 8; j++)
         {
             char file = files[j];
@@ -88,6 +86,7 @@ void Board::printBoard() const {
         std::cout << "\n";
 
     }
+    std::cout << "  ---------------\n";
     std::cout << "  a b c d e f g h\n";
 }
 

@@ -41,7 +41,7 @@ class Position {
 
         void setHalfMoveCount(uint8_t halfMovecount);
         
-        void setFullMoveCount(uint8_t fullMovecount);
+        void setFullMoveCount(uint32_t fullMovecount);
 
         bool isSquareOccupied(SquareIndex squareIndex);
 
