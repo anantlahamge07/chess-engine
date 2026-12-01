@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <span>
 #include "../core/types.hpp"
 #include "../core/position.hpp"
 // this class generates pseudo legal moves from the current postion
@@ -20,7 +21,7 @@ class MoveGenerator {
         static void generateRookMoves(const Position& position, SquareIndex from, std::vector<Move>& moves);
         static void generateQueenMoves(const Position& position, SquareIndex from, std::vector<Move>& moves);
         static void generateKingMoves(const Position& position, SquareIndex from, std::vector<Move>& moves);
-        
-        bool static isFriendlyPiece(const Position &postion, SquareIndex squareIndex);
-        bool static isSquareEmpty(const Position &position, SquareIndex suqareIndex);
+        static void generateMovesHelper(const Position& position, SquareIndex from, std::span<const Offset> offsets, uint8_t file, uint8_t rank, std::vector<Move>& moves, bool sliding);
+        static bool isFriendlyPiece(const Position &postion, SquareIndex squareIndex);
+        static bool isSquareEmpty(const Position &position, SquareIndex squareIndex);
 };

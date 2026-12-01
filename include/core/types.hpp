@@ -45,6 +45,10 @@ struct SquareIndex {
 };
 constexpr SquareIndex NO_SQUARE{64};
 
+struct Offset {
+    int file;
+    int rank;
+};
 // flags for special moves
 enum class MoveFlags {
     NONE,   // added to represent a normal move

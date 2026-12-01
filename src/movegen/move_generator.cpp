@@ -2,7 +2,7 @@
 #include "../../include/core/square.hpp"
 #include "../../include/core/types.hpp"
 
-constexpr const int knightOffsets[8][2] = {
+constexpr const Offset knightOffsets[8] = {
     {1, 2},
     {2, 1},
     {2, -1},
@@ -13,27 +13,27 @@ constexpr const int knightOffsets[8][2] = {
     {-1, 2}
 };
 
-constexpr int kingOffsets[8][2] = {
+constexpr const Offset kingOffsets[8] = {
     { 0, +1}, {+1, +1}, {+1,  0}, {+1, -1},
     { 0, -1}, {-1, -1}, {-1,  0}, {-1, +1}
 };
 
 // Sliders: each offset is a DIRECTION, repeated until blocked
-constexpr int rookDirections[4][2] = {
+constexpr const Offset rookDirections[4] = {
     { 0, +1},   // up
     { 0, -1},   // down
     {+1,  0},   // right
     {-1,  0}    // left
 };
 
-constexpr int bishopDirections[4][2] = {
+constexpr const Offset bishopDirections[4] = {
     {+1, +1},   // up-right
     {-1, +1},   // up-left
     {+1, -1},   // down-right
     {-1, -1}    // down-left
 };
 
-constexpr int queenDirections[8][2] = {
+constexpr const Offset queenDirections[8] = {
     { 0, +1}, { 0, -1}, {+1,  0}, {-1,  0},   // rook
     {+1, +1}, {-1, +1}, {+1, -1}, {-1, -1}    // bishop
 };
@@ -84,45 +84,67 @@ bool MoveGenerator::isFriendlyPiece(const Position &position, SquareIndex square
 bool MoveGenerator::isSquareEmpty(const Position &position, SquareIndex squareIndex) {
     return !(position.getBoard().is_occupied(squareIndex));
 }
+void MoveGenerator::generateMovesHelper(const Position& position, SquareIndex from, std::span<const Offset> offsets, uint8_t file, uint8_t rank, std::vector<Move>& moves, bool sliding) {
+
+    for (const Offset& offset: offsets) {
+        while (true) {
+            uint8_t newFile = file + offset.file;
+            uint8_t newRank = rank + offset.rank;
+
+            bool inBound = newFile <= 7 && newRank <= 8;
+            if (!inBound) {
+                break;
+            }
+            SquareIndex to{(8 * (newRank - 1)) + newFile};
+            if (isFriendlyPiece(position, to) && !isSquareEmpty(position, to)) {
+                break;
+            }
+            Move move{
+                .from = from,
+                .to = to,
+                .promotion = PieceType::NONE,
+                .moveFlags = MoveFlags::NONE
+            };
+            moves.push_back(move);
+            // if the enemy's piece is on the destination, we would add it and then break
+            if (position.getBoard().retrievePiece(to).color != position.getSideToMove()) {
+                break;
+            }
+            if (!sliding) {
+                return;
+            }
+        }
+    
+    }
+}
 // first the jumpers(Knight and King)
 void MoveGenerator::generateKnightMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
     uint8_t file = from.square % 8;
     uint8_t rank = getRank(from);
-    for (const auto& offset: knightOffsets) {
-        uint8_t newFile = file + offset[0];
-        uint8_t newRank = rank + offset[1];
-        bool inBound = newFile <= 7 && newRank <= 8;
-        if (!inBound) {
-            continue;
-        }
-        SquareIndex to{(8 * (newRank - 1)) + newFile};
-        if (isFriendlyPiece(position, to) && !isSquareEmpty(postion, to)) {
-            continue;
-        }
-        Move move{
-            .from = from,
-            .to = to,
-            .moveFlags = MoveFlags::NONE,
-            .promotion = PieceType::NONE
-        };
-        moves.push_back(move);
-
-    }
-    
+    MoveGenerator::generateMovesHelper(position, from, knightOffsets, file, rank, moves, false);
 }
-void  MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
+void MoveGenerator::generateKingMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
+    uint8_t file = from.square % 8;
+    uint8_t rank = getRank(from);
+    MoveGenerator::generateMovesHelper(position, from, kingOffsets, file, rank, moves, false);
+}
+// TODO: implement me
+void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
     return;
 }
-void  MoveGenerator::generateKingMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
-    return;
+void MoveGenerator::generateBishopMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
+    uint8_t file = from.square % 8;
+    uint8_t rank = getRank(from);
+    MoveGenerator::generateMovesHelper(position, from, bishopDirections, file, rank, moves, true);
 }
-void  MoveGenerator::generateBishopMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
-    return;
+void MoveGenerator::generateRookMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
+    uint8_t file = from.square % 8;
+    uint8_t rank = getRank(from);
+    MoveGenerator::generateMovesHelper(position, from, rookDirections, file, rank, moves, true);
 }
-void  MoveGenerator::generateRookMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
-    return;
-}
-void  MoveGenerator::generateQueenMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
-    return;
+void MoveGenerator::generateQueenMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
+    uint8_t file = from.square % 8;
+    uint8_t rank = getRank(from);
+    MoveGenerator::generateMovesHelper(position, from, queenDirections, file, rank, moves, true);
 }
         
