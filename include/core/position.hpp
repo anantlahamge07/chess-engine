@@ -21,6 +21,8 @@ class Position {
     public:
         Position();
 
+        void clearBoard();
+        void placePiece(Piece piece, SquareIndex square);
         // all the getters
         const Board& getBoard() const;
 

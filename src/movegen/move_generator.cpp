@@ -87,11 +87,13 @@ bool MoveGenerator::isSquareEmpty(const Position &position, SquareIndex squareIn
 void MoveGenerator::generateMovesHelper(const Position& position, SquareIndex from, std::span<const Offset> offsets, uint8_t file, uint8_t rank, std::vector<Move>& moves, bool sliding) {
 
     for (const Offset& offset: offsets) {
+        int newFile = file;
+        int newRank = rank;
         while (true) {
-            uint8_t newFile = file + offset.file;
-            uint8_t newRank = rank + offset.rank;
+            newFile += offset.file;
+            newRank += offset.rank;
 
-            bool inBound = newFile <= 7 && newRank <= 8;
+            bool inBound = (newFile >= 0 && newFile <= 7) && (newRank >= 1 && newRank <= 8);
             if (!inBound) {
                 break;
             }
@@ -107,11 +109,11 @@ void MoveGenerator::generateMovesHelper(const Position& position, SquareIndex fr
             };
             moves.push_back(move);
             // if the enemy's piece is on the destination, we would add it and then break
-            if (position.getBoard().retrievePiece(to).color != position.getSideToMove()) {
+            if (position.getBoard().is_occupied(to) && position.getBoard().retrievePiece(to).color != position.getSideToMove()) {
                 break;
             }
             if (!sliding) {
-                return;
+                break;;
             }
         }
     
@@ -151,30 +153,29 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
     };
     // single push
     if (isSquareEmpty(position, to)) {
-        SquareIndex d{(8 * (newRank - 1)) + newFile};
         // if we are at a point, where we can promote to something
         if (newRank == promoRank) {
             Move moveq{
                 .from = from,
-                .to = d,
+                .to = to,
                 .promotion = PieceType::QUEEN,
                 .moveFlags = MoveFlags::PROMOTION
                 };
             Move mover{
                 .from = from,
-                .to = d,
+                .to = to,
                 .promotion = PieceType::ROOK,
                 .moveFlags = MoveFlags::PROMOTION
                 };
             Move moveb{
                 .from = from,
-                .to = d,
+                .to = to,
                 .promotion = PieceType::BISHOP,
                 .moveFlags = MoveFlags::PROMOTION
                 };
             Move movek{
                 .from = from,
-                .to = d,
+                .to = to,
                 .promotion = PieceType::KNIGHT,
                 .moveFlags = MoveFlags::PROMOTION
                 };
@@ -186,13 +187,15 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
         } else {
 
             moves.push_back(move);
+            newRank = rank;
             newRank = rank + forward + 1;
+            SquareIndex d1{(8 * (newRank - 1)) + newFile};
             // double pawn push
             if (rank == startRank) {
-                if (isSquareEmpty(position, d)) {
+                if (isSquareEmpty(position, d1)) {
                     Move move1{
                     .from = from,
-                    .to = d,
+                    .to = d1,
                     .promotion = PieceType::NONE,
                     .moveFlags = MoveFlags::DOUBLE_PAWN_PUSH
                     };
@@ -206,7 +209,7 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
     // capturing diagonally
     newFile = file - 1;
     newRank = rank + forward;
-    inBound = newFile <= 7 && newRank <= 8;
+    inBound = (newFile >= 0 && newFile <= 7) && (newRank >= 1 && newRank <= 8);
     if (inBound) {
         SquareIndex d{(8 * (newRank - 1)) + newFile};
         if (newRank == promoRank) {
@@ -234,7 +237,7 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
                 .promotion = PieceType::KNIGHT,
                 .moveFlags = MoveFlags::PROMOTION
                 };
-                if (!isFriendlyPiece(position, d)) {
+                if (!isFriendlyPiece(position, d) && position.getBoard().is_occupied(d)) {
                     moves.push_back(moveq);
                     moves.push_back(mover);
                     moves.push_back(moveb);
@@ -242,23 +245,27 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
                 }
 
         } else {
-
+            newRank = rank;
+            newRank = rank + forward + 1;
+            SquareIndex d_{(8 * (newRank - 1)) + newFile};
             Move move2{
             .from = from,
-            .to = d,
+            .to = d_,
             .promotion = PieceType::NONE,
             .moveFlags = MoveFlags::NONE
             };
-            if (!isFriendlyPiece(position, d)) {
+            if (!isFriendlyPiece(position, d_) && position.getBoard().is_occupied(d_)) {
                 moves.push_back(move2);
             }
         }
     }
 
     newFile = file;
+    newRank = rank;
     // capturing diagonally
     newFile = file + 1;
-    inBound = newFile <= 7 && newRank <= 8;
+    newRank = rank + forward;
+    inBound = (newFile >= 0 && newFile <= 7) && (newRank >= 1 && newRank <= 8);
     if (inBound) {
         SquareIndex d1{(8 * (newRank - 1)) + newFile};
         if (newRank == promoRank) {
@@ -286,7 +293,7 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
                 .promotion = PieceType::KNIGHT,
                 .moveFlags = MoveFlags::PROMOTION
                 };
-                if (!isFriendlyPiece(position, d1)) {
+                if (!isFriendlyPiece(position, d1) && position.getBoard().is_occupied(d1)) {
                     moves.push_back(moveq);
                     moves.push_back(mover);
                     moves.push_back(moveb);
@@ -294,7 +301,9 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
                 }
 
         } else {
-
+            newRank = rank;
+            newRank = rank + forward + 1;
+            SquareIndex d1{(8 * (newRank - 1)) + newFile};
             Move move3{
             .from = from,
             .to = d1,

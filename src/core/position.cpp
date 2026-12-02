@@ -64,3 +64,9 @@ void Position::reset() {
     this->sideToMove = Color::WHITE;
     this->board.setupInitialBoard();
 }
+void Position::clearBoard() {
+    this->board.clearBoard();
+}
+void Position::placePiece(Piece piece, SquareIndex square) {
+    this->board.placePiece(piece, square);
+}
