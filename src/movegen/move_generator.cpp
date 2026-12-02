@@ -188,7 +188,7 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
 
             moves.push_back(move);
             newRank = rank;
-            newRank = rank + forward + 1;
+            newRank = rank + forward * 2;
             SquareIndex d1{(8 * (newRank - 1)) + newFile};
             // double pawn push
             if (rank == startRank) {
@@ -245,16 +245,13 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
                 }
 
         } else {
-            newRank = rank;
-            newRank = rank + forward + 1;
-            SquareIndex d_{(8 * (newRank - 1)) + newFile};
             Move move2{
             .from = from,
-            .to = d_,
+            .to = d,
             .promotion = PieceType::NONE,
             .moveFlags = MoveFlags::NONE
             };
-            if (!isFriendlyPiece(position, d_) && position.getBoard().is_occupied(d_)) {
+            if (!isFriendlyPiece(position, d) && position.getBoard().is_occupied(d)) {
                 moves.push_back(move2);
             }
         }
@@ -302,15 +299,13 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
 
         } else {
             newRank = rank;
-            newRank = rank + forward + 1;
-            SquareIndex d1{(8 * (newRank - 1)) + newFile};
             Move move3{
             .from = from,
             .to = d1,
             .promotion = PieceType::NONE,
             .moveFlags = MoveFlags::NONE
             };
-            if (!isFriendlyPiece(position, d1)) {
+            if (!isFriendlyPiece(position, d1) && position.getBoard().is_occupied(d1)) {
                 moves.push_back(move3);
             }
         }
