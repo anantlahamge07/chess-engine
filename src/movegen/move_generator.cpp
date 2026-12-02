@@ -130,8 +130,186 @@ void MoveGenerator::generateKingMoves(const Position& position, SquareIndex from
 }
 // TODO: implement me
 void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
-    return;
+    int file = from.square % 8, rank = getRank(from);
+    Color color = position.getSideToMove();
+    int forward = (color == Color::WHITE) ? +1 : -1;
+    int startRank = (color == Color::WHITE) ? 2 : 7;
+    int promoRank = (color == Color::WHITE) ? 8 : 1;
+
+    // for the simple forward move
+    int newFile = file, newRank = rank + forward;
+    bool inBound = newFile <= 7 && newRank <= 8;
+    if (!inBound) {
+        return;
+    }
+    SquareIndex to{(8 * (newRank - 1)) + newFile};
+    Move move{
+        .from = from,
+        .to = to,
+        .promotion = PieceType::NONE,
+        .moveFlags = MoveFlags::NONE
+    };
+    // single push
+    if (isSquareEmpty(position, to)) {
+        SquareIndex d{(8 * (newRank - 1)) + newFile};
+        // if we are at a point, where we can promote to something
+        if (newRank == promoRank) {
+            Move moveq{
+                .from = from,
+                .to = d,
+                .promotion = PieceType::QUEEN,
+                .moveFlags = MoveFlags::PROMOTION
+                };
+            Move mover{
+                .from = from,
+                .to = d,
+                .promotion = PieceType::ROOK,
+                .moveFlags = MoveFlags::PROMOTION
+                };
+            Move moveb{
+                .from = from,
+                .to = d,
+                .promotion = PieceType::BISHOP,
+                .moveFlags = MoveFlags::PROMOTION
+                };
+            Move movek{
+                .from = from,
+                .to = d,
+                .promotion = PieceType::KNIGHT,
+                .moveFlags = MoveFlags::PROMOTION
+                };
+                moves.push_back(moveq);
+                moves.push_back(mover);
+                moves.push_back(moveb);
+                moves.push_back(movek);
+
+        } else {
+
+            moves.push_back(move);
+            newRank = rank + forward + 1;
+            // double pawn push
+            if (rank == startRank) {
+                if (isSquareEmpty(position, d)) {
+                    Move move1{
+                    .from = from,
+                    .to = d,
+                    .promotion = PieceType::NONE,
+                    .moveFlags = MoveFlags::DOUBLE_PAWN_PUSH
+                    };
+                    moves.push_back(move1);
+                }
+            }
+        }
+    }
+    newFile = file;
+    newRank = rank;
+    // capturing diagonally
+    newFile = file - 1;
+    newRank = rank + forward;
+    inBound = newFile <= 7 && newRank <= 8;
+    if (inBound) {
+        SquareIndex d{(8 * (newRank - 1)) + newFile};
+        if (newRank == promoRank) {
+            Move moveq{
+                .from = from,
+                .to = d,
+                .promotion = PieceType::QUEEN,
+                .moveFlags = MoveFlags::PROMOTION
+                };
+            Move mover{
+                .from = from,
+                .to = d,
+                .promotion = PieceType::ROOK,
+                .moveFlags = MoveFlags::PROMOTION
+                };
+            Move moveb{
+                .from = from,
+                .to = d,
+                .promotion = PieceType::BISHOP,
+                .moveFlags = MoveFlags::PROMOTION
+                };
+            Move movek{
+                .from = from,
+                .to = d,
+                .promotion = PieceType::KNIGHT,
+                .moveFlags = MoveFlags::PROMOTION
+                };
+                if (!isFriendlyPiece(position, d)) {
+                    moves.push_back(moveq);
+                    moves.push_back(mover);
+                    moves.push_back(moveb);
+                    moves.push_back(movek);
+                }
+
+        } else {
+
+            Move move2{
+            .from = from,
+            .to = d,
+            .promotion = PieceType::NONE,
+            .moveFlags = MoveFlags::NONE
+            };
+            if (!isFriendlyPiece(position, d)) {
+                moves.push_back(move2);
+            }
+        }
+    }
+
+    newFile = file;
+    // capturing diagonally
+    newFile = file + 1;
+    inBound = newFile <= 7 && newRank <= 8;
+    if (inBound) {
+        SquareIndex d1{(8 * (newRank - 1)) + newFile};
+        if (newRank == promoRank) {
+            Move moveq{
+                .from = from,
+                .to = d1,
+                .promotion = PieceType::QUEEN,
+                .moveFlags = MoveFlags::PROMOTION
+                };
+            Move mover{
+                .from = from,
+                .to = d1,
+                .promotion = PieceType::ROOK,
+                .moveFlags = MoveFlags::PROMOTION
+                };
+            Move moveb{
+                .from = from,
+                .to = d1,
+                .promotion = PieceType::BISHOP,
+                .moveFlags = MoveFlags::PROMOTION
+                };
+            Move movek{
+                .from = from,
+                .to = d1,
+                .promotion = PieceType::KNIGHT,
+                .moveFlags = MoveFlags::PROMOTION
+                };
+                if (!isFriendlyPiece(position, d1)) {
+                    moves.push_back(moveq);
+                    moves.push_back(mover);
+                    moves.push_back(moveb);
+                    moves.push_back(movek);
+                }
+
+        } else {
+
+            Move move3{
+            .from = from,
+            .to = d1,
+            .promotion = PieceType::NONE,
+            .moveFlags = MoveFlags::NONE
+            };
+            if (!isFriendlyPiece(position, d1)) {
+                moves.push_back(move3);
+            }
+        }
+    }
+
+
 }
+// now the sliders
 void MoveGenerator::generateBishopMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
     uint8_t file = from.square % 8;
     uint8_t rank = getRank(from);
