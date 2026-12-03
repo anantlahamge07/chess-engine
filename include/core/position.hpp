@@ -1,8 +1,9 @@
 #pragma once
 #include "types.hpp"
+#include "square.hpp"
 #include "board.hpp"
-
-
+#include <sstream> // for std::stringstream
+#include <cctype> // for std::isdigit()
 
 class Position {
 
@@ -49,7 +50,11 @@ class Position {
 
         void reset();
 
+        bool fen(const std::string& position);
 
+        bool isValidChar(const char c);
+
+        PieceType charToPiece(const char c);
 
 
 };
