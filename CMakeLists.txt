@@ -16,3 +16,10 @@ target_compile_options(engine PRIVATE -Wall -Wextra)
 
 add_executable(chess main.cpp)
 target_link_libraries(chess PRIVATE engine)
+
+add_executable(tests
+    tests/testMain.cpp
+    tests/basicTests.cpp
+    tests/fenTests.cpp
+)
+target_link_libraries(tests PRIVATE engine)
