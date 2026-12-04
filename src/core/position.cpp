@@ -135,13 +135,13 @@ PieceType Position::charToPiece(const char c) {
         return PieceType::NONE;
     }
 }
-bool Position::fen(const std::string& postion) {
+bool Position::fen(const std::string& position) {
     Board board = this->board; // copy of the current board to save everything on 
     // first  splitting the string into 6 parts
-    std::stringstream ss(postion);
+    std::stringstream ss(position);
     std::string pos;
-    char sideToMove;
-    char castlingRights;
+    std::string sideToMove;
+    std::string castlingRights;
     std::string enPassant;
     int fullMoveCount;
     int halfMoveCount;
@@ -157,12 +157,16 @@ bool Position::fen(const std::string& postion) {
         // rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
         int i = 0;
         // parsing the first part of the whole FEN string
+        uint8_t rank = 8, file = 0;
         while (i < pos.length()) {
-            uint8_t rank = 8, file = 0;
-            char c = pos[i];
+            char c = pos[i]; // reading each character from the first part of the whole fen string
             if (c == '/') { // moving to the next rank
+                if (file != 7) {
+                    return false;
+                }
                 file = 0;
-                rank++;
+                rank--;
+                i++;
                 continue;
             }
             if (std::isdigit(static_cast<int>(c))) {
@@ -171,12 +175,15 @@ bool Position::fen(const std::string& postion) {
                 }
                 // going further in the file
                 file += c - '0';
+                if (file >= 8) { // 9 squares in a rank
+                    return false;
+                }
             } else {
                 if (!isValidChar(c)) return false; // invalid character for a chess piece
                 Piece piece;
                 SquareIndex squareIndex;
-                char fileChar = file % 8;
-                squareIndex = getSquareIndex(fileChar, rank);
+                uint8_t fileIndex = file % 8;
+                squareIndex = getSquareIndex(files[fileIndex], rank);
                 if (c >= 'B' && c <= 'R') { // white piece
                     piece.color = Color::WHITE;
                 } else {
@@ -185,12 +192,20 @@ bool Position::fen(const std::string& postion) {
                 piece.type = charToPiece(c);
                 if (piece.type == PieceType::NONE) return false; // invalid piece type
                 // TODO:: place the piece on the copy of the board
+                
                 file++;
                 
             }
             i++;
         }
-        Color s = (sideToMove == 'w') ? Color::WHITE : Color::BLACK;
+        Color s;
+        if(sideToMove == "w") {
+            s = Color::WHITE;
+        } else if (sideToMove == "b") {
+            s = Color::BLACK;
+        } else {
+            return false;
+        }
         uint8_t cR = 0x0F;
         SquareIndex ePS;
         enPassantSquare = (enPassant == "-") ? NO_SQUARE : convertChessNotation(enPassant).value();
