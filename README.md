@@ -9,25 +9,28 @@ A chess engine written in **C++**. The project is being developed incrementally,
 
 ## Project status
 
-The core layer and most of pseudo-legal move generation are done and covered by tests. Next up: FEN, then the remaining special moves.
+The core layer, FEN loading and most of pseudo-legal move generation are done and covered by tests (**73 tests, all passing**). Next up: the remaining special moves (en passant and castling), then make/unmake.
 
 ### Implemented
 
 - **Core types** — `Color`, `PieceType`, `Piece`, `SquareIndex`, `Offset`, `Move`, `MoveFlags`, and castling-right bit flags.
 - **Square utilities** — conversion between board indices, files/ranks and algebraic square notation (`"e4"`), plus square validation.
 - **Board representation** — a 64-square mailbox board backed by `std::array`: retrieve, place, move, remove and clear pieces, set up the starting position, and print the board.
-- **Position representation** — the board plus game state (side to move, castling rights, en passant square, move counters), with getters/setters, `reset()` to the starting position, and `clearBoard()` / `placePiece()` for building test positions.
+- **Position representation** — the board plus game state (side to move, castling rights as a 4-bit mask, en passant square, move counters), with getters/setters (including `getCastlingRights()`), `reset()` to the starting position, and `clearBoard()` / `placePiece()` for building test positions.
+- **FEN loading** — `Position::fen(const std::string&)` parses all six FEN fields: piece placement, side to move, castling rights (`KQkq` / `-`, stored as bits), en passant square, halfmove clock and fullmove number. It validates the input (rank and square counts, piece letters, digits 1–8, side, castling letters, en passant square) and works on temporaries: the position is only changed if the whole string is valid, otherwise `fen()` returns `false` and the position stays untouched.
 - **Pseudo-legal move generation** — `MoveGenerator::generatePseudoLegalMoves(const Position&)`:
   - knight and king (jumpers) and bishop, rook and queen (sliders), sharing one offset-based helper with file/rank bounds checks, so moves never wrap around the board edges;
   - pawns: single push, double push from the start rank (flagged `DOUBLE_PAWN_PUSH`), diagonal captures, and promotion to queen, rook, bishop or knight (flagged `PROMOTION`), both as pushes and as captures.
-- **Tests** — `main.cpp` runs 31 move generator tests (starting position, every piece type, edge and corner wrap checks, blocking, captures, promotions, side to move). All pass.
+- **Tests** — a separate `tests` executable with 73 tests, all passing:
+  - 31 move generator tests (starting position, every piece type, edge and corner wrap checks, blocking, captures, promotions, side to move);
+  - 42 FEN tests (board placement, game state, all castling combinations, 17 invalid FENs that must be rejected, "unchanged after a rejected FEN", and full-position checks on six reference positions including Kiwipete).
 
 ### In progress / next
 
-1. **FEN** — load a position from a FEN string (and write it back), so positions with castling rights and en passant squares can be set up for tests.
-2. **En passant** move generation (uses the position's en passant square).
-3. **Castling** move generation (needs a getter for castling rights; squares between king and rook must be empty — the "not through check" rule follows once attack detection exists).
-4. Cleanup: remove the narrowing warnings in the move generator and the duplicated promotion code.
+1. **En passant** move generation (uses the position's en passant square, now settable via FEN).
+2. **Castling** move generation (uses the castling-rights bitmask; squares between king and rook must be empty — the "not through check" rule follows once attack detection exists).
+3. Cleanup: remove the narrowing warnings in the move generator, the sign-compare warning in the FEN parser and the duplicated promotion code; drop `isValidChar` in favour of `charToPiece`.
+4. Optional: `toFEN()` to write a position back out (useful for debugging and later for UCI output).
 
 ### Planned
 
@@ -72,8 +75,8 @@ The engine is planned as a set of layers. Each layer depends only on the layers 
 | **core/types** | Basic types: `Color`, `PieceType`, `Piece`, `SquareIndex`, `Move`, `MoveFlags`, castling rights | — | Done |
 | **core/square** | Converting between square indices, files/ranks and algebraic notation (`"e4"`) | types | Done |
 | **core/board** | Which piece stands on each of the 64 squares; place, move, remove, clear, starting setup, printing | types | Done |
-| **core/position** | Board plus game state: side to move, castling rights, en passant square, move counters | board | Done (castling-rights getter missing) |
-| **fen** | Load a `Position` from a FEN string and write it back out; also used for the starting position | position, square | Next |
+| **core/position** | Board plus game state: side to move, castling rights, en passant square, move counters | board | Done |
+| **fen** | Load a `Position` from a FEN string (`Position::fen`) with full validation; writing back (`toFEN`) is optional | position, square | Loading done |
 | **movegen** | Generate pseudo-legal moves for the side to move (moves that follow piece rules but may leave the king in check) | position | All pieces and promotion done; en passant and castling missing |
 | **make / unmake** | `makeMove` applies a move to a `Position`; `unmakeMove` restores it exactly using saved state (captured piece, old castling rights, en passant square, halfmove clock) | position, types | Planned |
 | **attacks** | `isSquareAttacked(square, byColor)`, used for check detection and castling legality | position | Planned |
@@ -101,6 +104,8 @@ Settled:
 - **Board edges in move generation:** moves are generated as `(file, rank)` offsets, and every step is bounds-checked on file and rank before it is turned into a square index, so nothing wraps around the board (a knight on h1 cannot land on the a-file).
 - **Move generator interface:** a stateless `static std::vector<Move> MoveGenerator::generatePseudoLegalMoves(const Position&)`, with per-piece helpers taking `(position, fromSquare, moves&)`.
 - **"No en passant square" value:** the sentinel `NO_SQUARE` (index `64`).
+- **Castling rights:** one `uint8_t` bitmask using the `CastlingRights` flags (K = 1, Q = 2, k = 4, q = 8), combined with bitwise OR.
+- **FEN errors:** `fen()` returns `bool` and parses into temporaries first, committing to the `Position` only when the whole string is valid.
 
 Still to settle, before the layer that depends on them is written:
 
@@ -110,8 +115,8 @@ Still to settle, before the layer that depends on them is written:
 
 ### Testing strategy
 
-- **Move generator tests** (in `main.cpp`, working now): each test builds a small position, generates moves and compares them with the expected list, printing missing and extra moves on failure. Every test runs in its own child process with a 2-second limit, so a crash or endless loop is reported as `CRASH` / `HANG` without stopping the others. This uses `fork`, so it runs on Linux and macOS only.
-- Unit tests for square conversion and FEN round-trips (parse → write → compare).
+- **Test runner** (`tests/`, working now): built as its own `tests` executable. Each move generator test builds a small position, generates moves and compares them with the expected list, printing missing and extra moves on failure. Every test runs in its own child process with a 2-second limit, so a crash or endless loop is reported as `CRASH` / `HANG` without stopping the others. This uses `fork`, so it runs on Linux and macOS only.
+- **FEN tests** (`tests/fenTests.cpp`, working now): valid positions are checked square by square and field by field against an independent reference decoder in the test file; invalid FENs must return `false` and leave the position unchanged.
 - **Perft** as the main correctness check for move generation. Reference values from the starting position: depth 1 = 20, depth 2 = 400, depth 3 = 8,902, depth 4 = 197,281. Further reference positions ("Kiwipete" and others) cover castling, en passant and promotion.
 
 ## Project structure
@@ -133,8 +138,13 @@ Still to settle, before the layer that depends on them is written:
 │   │   └── square.cpp
 │   └── movegen/
 │       └── move_generator.cpp
+├── tests/
+│   ├── testMain.cpp      # test runner entry point
+│   ├── test_helpers.hpp  # shared helpers, isolated test execution (fork + timeout)
+│   ├── basicTests.cpp    # move generator tests
+│   └── fenTests.cpp      # FEN tests
 ├── CMakeLists.txt
-└── main.cpp          # currently the move generator test runner
+└── main.cpp              # engine entry point (empty for now; UCI later)
 ```
 
 ## Build
@@ -146,17 +156,18 @@ With CMake:
 ```bash
 cmake -S . -B build
 cmake --build build
-./build/chess
+./build/tests      # run the test suite
+./build/chess      # engine entry point (does nothing yet)
 ```
 
-Or directly with g++:
+Or the tests directly with g++:
 
 ```bash
-g++ -std=c++20 -Wall -Wextra -Iinclude main.cpp src/core/*.cpp src/movegen/*.cpp -o chess-engine
-./chess-engine
+g++ -std=c++20 -Wall -Wextra -Iinclude tests/*.cpp src/core/*.cpp src/movegen/*.cpp -o tests
+./tests
 ```
 
-Running the program runs the test suite and prints `[PASS]` / `[FAIL]` per test plus a summary.
+The test runner prints `[PASS]` / `[FAIL]` / `[CRASH]` / `[HANG]` per test plus a summary.
 
 ## Design direction
 
