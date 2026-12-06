@@ -5,10 +5,8 @@
 //    - return true and set up the whole position for a valid FEN
 //    - return false for an invalid FEN and leave the position unchanged
 //
-//  Two groups only run once the method they need exists; until then they are
-//  reported as [SKIP] and don't count as failures:
-//    - castling tests   need  uint8_t     getCastlingRights() const;
-//    - round-trip tests need  std::string toFEN() const;
+//  The castling tests need  uint8_t getCastlingRights() const;
+//  (reported as [SKIP] until it exists).
 // ============================================================================
 
 #include "test_helpers.hpp"
@@ -77,9 +75,6 @@ bool boardIs(const std::string& name, const Position& position,
 // True if Position has the method; used to skip tests until it exists.
 template <typename P>
 constexpr bool hasCastlingGetter = requires(const P& p) { p.getCastlingRights(); };
-
-template <typename P>
-constexpr bool hasToFEN = requires(const P& p) { p.toFEN(); };
 
 // ---------------------------------------------------------------------------
 //  Tests
@@ -292,9 +287,57 @@ void testFenInvalid() {
     });
 }
 
-// A template so the round-trip tests compile even before toFEN() exists.
-template <typename P = Position>
-void testFenRoundTrip() {
+// Full-position check without toFEN(): the test decodes each FEN on its own
+// (a tiny reference decoder below) and compares every square and every field
+// with what fen() loaded.
+uint8_t expectedCastling(const std::string& field) {
+    uint8_t bits = 0;
+    for (char c : field) {
+        if (c == 'K') bits |= 0x01;
+        if (c == 'Q') bits |= 0x02;
+        if (c == 'k') bits |= 0x04;
+        if (c == 'q') bits |= 0x08;
+    }
+    return bits;
+}
+
+bool positionMatchesFen(const std::string& name, const Position& p, const std::string& fen) {
+    std::stringstream ss(fen);
+    std::string placement, side, castling, ep;
+    int half = 0, full = 0;
+    ss >> placement >> side >> castling >> ep >> half >> full;
+
+    // expand the placement field into 64 squares (index = 8 * (rank - 1) + file)
+    Piece expected[64];
+    for (int i = 0; i < 64; i++) expected[i] = EmptyPiece;
+    int rank = 8, file = 0;
+    for (char c : placement) {
+        if (c == '/')                { rank--; file = 0; }
+        else if (c >= '1' && c <= '8') { file += c - '0'; }
+        else                         { expected[8 * (rank - 1) + file] = charToPiece(c); file++; }
+    }
+
+    for (uint8_t i = 0; i < 64; i++) {
+        if (!samePiece(p.getBoard().retrievePiece(SquareIndex{i}), expected[i])) {
+            p.getBoard().printBoard();
+            return fail(name, "wrong piece on " + squareToString(SquareIndex{i}));
+        }
+    }
+    Color expectedSide = (side == "w") ? Color::WHITE : Color::BLACK;
+    if (p.getSideToMove() != expectedSide) return fail(name, "wrong side to move");
+    if (p.getCastlingRights() != expectedCastling(castling))
+        return fail(name, "castling bits should be " + std::to_string(expectedCastling(castling))
+                          + ", got " + std::to_string(p.getCastlingRights()));
+    uint8_t expectedEp = (ep == "-") ? NO_SQUARE.square : sq(ep).square;
+    if (p.getEnPassantSquare().square != expectedEp)
+        return fail(name, "en passant square should be " + ep + ", got "
+                          + squareToString(p.getEnPassantSquare()));
+    if (p.getHalfMoveCount() != half) return fail(name, "wrong halfmove clock");
+    if (p.getFullMoveCount() != static_cast<uint32_t>(full)) return fail(name, "wrong fullmove number");
+    return true;
+}
+
+void testFenFullPositions() {
     const std::string fens[] = {
         START_FEN,
         KIWIPETE,
@@ -304,18 +347,13 @@ void testFenRoundTrip() {
         "8/8/4k3/8/8/4K3/8/8 b - - 37 112",
     };
     for (const std::string& fen : fens) {
-        std::string name = "FEN round trip: " + fen;
-        if constexpr (hasToFEN<P>) {
-            runIsolated(name, [&] {
-                P p;
-                if (!loadFen(p, fen)) return fail(name, "fen() returned false");
-                std::string out = p.toFEN();
-                if (out != fen) return fail(name, "toFEN() gave \"" + out + "\"");
-                return pass(name);
-            });
-        } else {
-            skip(name, "add toFEN() to Position");
-        }
+        std::string name = "FEN full position: " + fen;
+        runIsolated(name, [&] {
+            Position p;
+            if (!loadFen(p, fen)) return fail(name, "fen() returned false");
+            if (!positionMatchesFen(name, p, fen)) return false;
+            return pass(name);
+        });
     }
 }
 
@@ -324,5 +362,5 @@ void runFenTests() {
     testFenState();
     testFenCastling();
     testFenInvalid();
-    testFenRoundTrip();
+    testFenFullPositions();
 }
