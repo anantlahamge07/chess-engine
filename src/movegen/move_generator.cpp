@@ -125,7 +125,7 @@ void MoveGenerator::generateKnightMoves(const Position& position, SquareIndex fr
     uint8_t rank = getRank(from);
     MoveGenerator::generateMovesHelper(position, from, knightOffsets, file, rank, moves, false);
 }
-static void generateCastlingMoves(const Position& position, SquareIndex from, std::span<const Offset> offsets, uint8_t file, uint8_t rank, std::vector<Move>& moves, bool sliding) {
+void MoveGenerator::generateCastlingMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
     if (position.getSideToMove() == Color::WHITE) { // for the white side
         bool kingSide = (position.getCastlingRights() & static_cast<uint8_t>(CastlingRights::WHITE_KINGSIDE)) != 0;
         bool queenSide = (position.getCastlingRights() & static_cast<uint8_t>(CastlingRights::WHITE_QUEENSIDE)) != 0;
@@ -159,6 +159,7 @@ static void generateCastlingMoves(const Position& position, SquareIndex from, st
 
             bool isRightempty = true;
             for (uint8_t e: right) { // for the right side
+                squareIndex.square = e;
                 if (position.getBoard().is_occupied(squareIndex)){
                     isRightempty = false;
                     break; // the square is not empty
@@ -197,7 +198,7 @@ static void generateCastlingMoves(const Position& position, SquareIndex from, st
                 
             }
             if (isLeftempty) {
-                squareIndex.square = 2;
+                squareIndex.square = 58;
                 Move leftMove {
                     .from = from,
                     .to = squareIndex,
@@ -217,7 +218,7 @@ static void generateCastlingMoves(const Position& position, SquareIndex from, st
                 }
             }
             if (isRightempty) {
-                squareIndex.square = 6;
+                squareIndex.square = 62;
                 Move rightMove {
                     .from = from,
                     .to = squareIndex,
@@ -233,7 +234,7 @@ void MoveGenerator::generateKingMoves(const Position& position, SquareIndex from
     uint8_t file = from.square % 8;
     uint8_t rank = getRank(from);
     MoveGenerator::generateMovesHelper(position, from, kingOffsets, file, rank, moves, false);
-    MoveGenerator::generateCastlingMoves(position, from, kingOffsets, file, rank, moves, false);
+    MoveGenerator::generateCastlingMoves(position, from, moves);
 }
 
 void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
