@@ -21,10 +21,10 @@ enum class PieceType: uint8_t {
 };
 
 enum class CastlingRights: uint8_t {
-    WHITE_KINGSIDE = 1,
-    WHITE_QUEENSIDE = 2,
-    BLACK_KINGSIDE = 4,
-    BLACK_QUEENSIDE = 8
+    WHITE_KINGSIDE = 0x01,
+    WHITE_QUEENSIDE = 0x02,
+    BLACK_KINGSIDE = 0x04,
+    BLACK_QUEENSIDE = 0x08
 };
 
 // struct representing a pice of the game

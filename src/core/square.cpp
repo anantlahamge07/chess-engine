@@ -23,6 +23,9 @@ SquareIndex getSquareIndex(char file, uint8_t rank) {
 }
 
 std::optional<SquareIndex> convertChessNotation(std::string chessNotation) {
+    if (chessNotation.length() == 1) {
+        return std::nullopt;
+    }
     char file = chessNotation[0];
     auto fileIndex = std::find(files.begin(), files.end(), file);
     if (fileIndex == files.end()) {

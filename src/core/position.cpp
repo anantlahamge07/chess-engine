@@ -149,13 +149,6 @@ bool Position::fen(const std::string& position) {
     int fMC;
     int hMC;
     if (ss >> pos >> sTM >> cR >> enPassant >> hMC >> fMC) {
-        // for debugging
-        // std::cout << pos << "\n";
-        // std::cout << sTM << "\n";
-        // std::cout << cR << "\n";
-        // std::cout << enPassant << "\n";
-        // std::cout << fMC << "\n";
-        // std::cout << hMC << "\n";
         // 4k3/8/8/8/4P3/8/8/4K3 b - e3 0 1
         // rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
         int i = 0;
@@ -204,7 +197,34 @@ bool Position::fen(const std::string& position) {
             }
             i++;
         }
-        if (rank != 1 || file != 8) return false;
+        if (rank != 1 || file != 8) return false; // all of the files and ranks should be parsed
+        // the castlingRights parser
+        uint8_t castlingR = 0x00;
+        if (!(cR == "-")) {
+            for (size_t i = 0; i < cR.length(); i++)
+            {
+                char c = cR[i];
+                switch (c)
+                {
+                case 'K':
+                    castlingR = castlingR | static_cast<uint8_t>((CastlingRights::WHITE_KINGSIDE));
+                    break;
+                case 'Q':
+                    castlingR = castlingR | static_cast<uint8_t>((CastlingRights::WHITE_QUEENSIDE));
+                    break;
+                case 'k':
+                    castlingR = castlingR | static_cast<uint8_t>((CastlingRights::BLACK_KINGSIDE));
+                    break;
+                case 'q':
+                    castlingR = castlingR | static_cast<uint8_t>((CastlingRights::BLACK_QUEENSIDE));
+                    break;
+                default:
+                    return false; // invalid character
+                }
+            }
+            
+        }
+        // the sideToMove parser
         Color s;
         if(sTM == "w") {
             s = Color::WHITE;
@@ -230,7 +250,7 @@ bool Position::fen(const std::string& position) {
         this->halfMoveCount = hMC;
         this->sideToMove = s;
         this->initialPosition = false;
-        this->castlingRights = 0x0F;
+        this->castlingRights = castlingR;
         
 
         return true;
