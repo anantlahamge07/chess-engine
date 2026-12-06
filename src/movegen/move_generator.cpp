@@ -125,12 +125,117 @@ void MoveGenerator::generateKnightMoves(const Position& position, SquareIndex fr
     uint8_t rank = getRank(from);
     MoveGenerator::generateMovesHelper(position, from, knightOffsets, file, rank, moves, false);
 }
+static void generateCastlingMoves(const Position& position, SquareIndex from, std::span<const Offset> offsets, uint8_t file, uint8_t rank, std::vector<Move>& moves, bool sliding) {
+    if (position.getSideToMove() == Color::WHITE) { // for the white side
+        bool kingSide = (position.getCastlingRights() & static_cast<uint8_t>(CastlingRights::WHITE_KINGSIDE)) != 0;
+        bool queenSide = (position.getCastlingRights() & static_cast<uint8_t>(CastlingRights::WHITE_QUEENSIDE)) != 0;
+        if (!kingSide && !queenSide) return; // no castling rights
+        uint8_t left[] = {1, 2, 3}; // indices, where the positions are expected to be empty on the left side of the board
+        uint8_t right[] = {5, 6}; // indices, where the positions are expected to be empty on the right side of the board
+        SquareIndex squareIndex;
+        if (queenSide) {
+
+            bool isLeftempty = true;
+            for (uint8_t e: left) { // for the left side
+                squareIndex.square = e;
+                if (position.getBoard().is_occupied(squareIndex)) {
+                    isLeftempty = false;
+                    break; // the square is not empty
+                }
+                
+            }
+            if (isLeftempty) {
+                squareIndex.square = 2;
+                Move leftMove {
+                    .from = from,
+                    .to = squareIndex,
+                    .promotion = PieceType::NONE,
+                    .moveFlags = MoveFlags::CASTLE
+                };
+                moves.push_back(leftMove);
+            }
+        }
+        if (kingSide) {
+
+            bool isRightempty = true;
+            for (uint8_t e: right) { // for the right side
+                if (position.getBoard().is_occupied(squareIndex)){
+                    isRightempty = false;
+                    break; // the square is not empty
+                }
+            }
+            if (isRightempty) {
+                squareIndex.square = 6;
+                Move rightMove {
+                    .from = from,
+                    .to = squareIndex,
+                    .promotion = PieceType::NONE,
+                    .moveFlags = MoveFlags::CASTLE
+                };
+                moves.push_back(rightMove);
+            }
+        }
+        
+        
+        
+    } else { // for the black side
+        bool kingSide = (position.getCastlingRights() & static_cast<uint8_t>(CastlingRights::BLACK_KINGSIDE)) != 0;
+        bool queenSide = (position.getCastlingRights() & static_cast<uint8_t>(CastlingRights::BLACK_QUEENSIDE)) != 0;
+        if (!kingSide && !queenSide) return; // no castling rights
+        uint8_t left[] = {57, 58, 59}; // indices, where the positions are expected to be empty on the left side of the board
+        uint8_t right[] = {61, 62}; // indices, where the positions are expected to be empty on the right side of the board
+        SquareIndex squareIndex;
+        if (queenSide) {
+
+            bool isLeftempty = true;
+            for (uint8_t e: left) { // for the left side
+                squareIndex.square = e;
+                if (position.getBoard().is_occupied(squareIndex)) {
+                    isLeftempty = false;
+                    break; // the square is not empty
+                }
+                
+            }
+            if (isLeftempty) {
+                squareIndex.square = 2;
+                Move leftMove {
+                    .from = from,
+                    .to = squareIndex,
+                    .promotion = PieceType::NONE,
+                    .moveFlags = MoveFlags::CASTLE
+                };
+                moves.push_back(leftMove);
+            }
+        }
+        if (kingSide) {
+
+            bool isRightempty = true;
+            for (uint8_t e: right) { // for the right side
+                if (position.getBoard().is_occupied(squareIndex)){
+                    isRightempty = false;
+                    break; // the square is not empty
+                }
+            }
+            if (isRightempty) {
+                squareIndex.square = 6;
+                Move rightMove {
+                    .from = from,
+                    .to = squareIndex,
+                    .promotion = PieceType::NONE,
+                    .moveFlags = MoveFlags::CASTLE
+                };
+                moves.push_back(rightMove);
+            }
+        }
+    }
+}
 void MoveGenerator::generateKingMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
     uint8_t file = from.square % 8;
     uint8_t rank = getRank(from);
     MoveGenerator::generateMovesHelper(position, from, kingOffsets, file, rank, moves, false);
+    MoveGenerator::generateCastlingMoves(position, from, kingOffsets, file, rank, moves, false);
 }
-// TODO: implement me
+
 void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from, std::vector<Move>& moves) {
     int file = from.square % 8, rank = getRank(from);
     Color color = position.getSideToMove();
