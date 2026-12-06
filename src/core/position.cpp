@@ -67,6 +67,8 @@ void Position::reset() {
     this->board.setupInitialBoard();
 }
 void Position::clearBoard() {
+    this->enPassantSquare = NO_SQUARE;
+    this->castlingRights = 0x00;
     this->board.clearBoard();
 }
 void Position::placePiece(Piece piece, SquareIndex square) {

@@ -212,6 +212,7 @@ void MoveGenerator::generateCastlingMoves(const Position& position, SquareIndex 
 
             bool isRightempty = true;
             for (uint8_t e: right) { // for the right side
+                squareIndex.square = e;
                 if (position.getBoard().is_occupied(squareIndex)){
                     isRightempty = false;
                     break; // the square is not empty
