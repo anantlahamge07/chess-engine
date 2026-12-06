@@ -59,7 +59,7 @@ bool Position::isSquareOccupied(SquareIndex squareIndex) {
 
 void Position::reset() {
     this->initialPosition = true;
-    this->castlingRights = 0x0F;
+    this->castlingRights = 0x0F; // represents KQkq
     this->enPassantSquare = NO_SQUARE;
     this->fullMoveCount = 1;
     this->halfMoveCount = 0;

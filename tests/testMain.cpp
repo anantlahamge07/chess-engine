@@ -7,12 +7,15 @@
 
 void runMoveGenTests();
 void runFenTests();
+void runSpecialMoveTests();
 
 int main() {
     std::cout << "--- move generator ---\n";
     runMoveGenTests();
     std::cout << "\n--- FEN ---\n";
     runFenTests();
+    std::cout << "\n--- special moves (castling, en passant) ---\n";
+    runSpecialMoveTests();
 
     std::cout << "\n" << passed << " passed, " << failed << " failed\n";
     return failed == 0 ? 0 : 1;

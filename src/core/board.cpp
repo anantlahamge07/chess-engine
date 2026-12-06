@@ -21,6 +21,7 @@ bool Board::is_inBound(uint8_t x) const {
 void Board::removePiece(SquareIndex squareIndex) {
     this->board[squareIndex.square] = EmptyPiece;
 }
+// just places an empty piece on every square of the board
 void Board::clearBoard() {
     return this->board.fill(EmptyPiece);
 }
