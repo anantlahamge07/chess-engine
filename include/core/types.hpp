@@ -65,6 +65,14 @@ struct Move {
     MoveFlags moveFlags;
 };
 
+// for undoMove
+struct UndoInfo {
+    Piece piece;
+    uint8_t castlingRights;
+    SquareIndex enPassantSquare;
+    uint8_t halfMoveCount;
+    
+}
 // TODO:: implement me
 // // represents 64 squares using a 64 bit integer
 // uint64_t bitBoard;
