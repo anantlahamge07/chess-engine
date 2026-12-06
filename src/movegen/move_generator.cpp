@@ -144,7 +144,7 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
     if (!inBound) {
         return;
     }
-    SquareIndex to{(8 * (newRank - 1)) + newFile};
+    SquareIndex to{(8 * (newRank - 1)) + newFile}; // the target square
     Move move{
         .from = from,
         .to = to,
@@ -211,7 +211,7 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
     newRank = rank + forward;
     inBound = (newFile >= 0 && newFile <= 7) && (newRank >= 1 && newRank <= 8);
     if (inBound) {
-        SquareIndex d{(8 * (newRank - 1)) + newFile};
+        SquareIndex d{(8 * (newRank - 1)) + newFile}; // the target square
         if (newRank == promoRank) {
             Move moveq{
                 .from = from,
@@ -253,6 +253,14 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
             };
             if (!isFriendlyPiece(position, d) && position.getBoard().is_occupied(d)) {
                 moves.push_back(move2);
+            } else if (position.getEnPassantSquare().square == d.square) {
+                Move enPassantMove{
+                .from = from,
+                .to = d,
+                .promotion = PieceType::NONE,
+                .moveFlags = MoveFlags::EN_PASSANT
+                };
+                moves.push_back(enPassantMove);
             }
         }
     }
@@ -264,7 +272,7 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
     newRank = rank + forward;
     inBound = (newFile >= 0 && newFile <= 7) && (newRank >= 1 && newRank <= 8);
     if (inBound) {
-        SquareIndex d1{(8 * (newRank - 1)) + newFile};
+        SquareIndex d1{(8 * (newRank - 1)) + newFile}; // the target square
         if (newRank == promoRank) {
             Move moveq{
                 .from = from,
@@ -300,13 +308,21 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
         } else {
             newRank = rank;
             Move move3{
-            .from = from,
-            .to = d1,
-            .promotion = PieceType::NONE,
-            .moveFlags = MoveFlags::NONE
+                .from = from,
+                .to = d1,
+                .promotion = PieceType::NONE,
+                .moveFlags = MoveFlags::NONE
             };
             if (!isFriendlyPiece(position, d1) && position.getBoard().is_occupied(d1)) {
                 moves.push_back(move3);
+            } else if (position.getEnPassantSquare().square == d1.square) {
+                Move enPassantMove{
+                .from = from,
+                .to = d1,
+                .promotion = PieceType::NONE,
+                .moveFlags = MoveFlags::EN_PASSANT
+                };
+                moves.push_back(enPassantMove);
             }
         }
     }
