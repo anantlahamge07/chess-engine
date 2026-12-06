@@ -32,7 +32,9 @@ uint32_t Position::getFullMoveCount() const {
 bool Position::getInitialPosition() const {
     return this->initialPosition;
 }
-
+uint8_t Position::getCastlingRights() const {
+    return this->castlingRights;
+}
 // all the setters
 void Position::setSideToMove(Color sideToMove) {
     this->sideToMove = sideToMove;
@@ -136,23 +138,24 @@ PieceType Position::charToPiece(const char c) {
     }
 }
 bool Position::fen(const std::string& position) {
-    Board board = this->board; // copy of the current board to save everything on 
+    Board tempBoard;
+    tempBoard.clearBoard();
     // first  splitting the string into 6 parts
     std::stringstream ss(position);
     std::string pos;
-    std::string sideToMove;
-    std::string castlingRights;
+    std::string sTM;
+    std::string cR;
     std::string enPassant;
-    int fullMoveCount;
-    int halfMoveCount;
-    if (ss >> pos >> sideToMove >> castlingRights >> enPassant >> halfMoveCount >> fullMoveCount) {
+    int fMC;
+    int hMC;
+    if (ss >> pos >> sTM >> cR >> enPassant >> hMC >> fMC) {
         // for debugging
-        std::cout << pos << "\n";
-        std::cout << sideToMove << "\n";
-        std::cout << castlingRights << "\n";
-        std::cout << enPassant << "\n";
-        std::cout << fullMoveCount << "\n";
-        std::cout << halfMoveCount << "\n";
+        // std::cout << pos << "\n";
+        // std::cout << sTM << "\n";
+        // std::cout << cR << "\n";
+        // std::cout << enPassant << "\n";
+        // std::cout << fMC << "\n";
+        // std::cout << hMC << "\n";
         // 4k3/8/8/8/4P3/8/8/4K3 b - e3 0 1
         // rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
         int i = 0;
@@ -161,11 +164,12 @@ bool Position::fen(const std::string& position) {
         while (i < pos.length()) {
             char c = pos[i]; // reading each character from the first part of the whole fen string
             if (c == '/') { // moving to the next rank
-                if (file != 7) {
+                if (file != 8) { // file has to be the last index when we are moving to a new rank
                     return false;
                 }
                 file = 0;
                 rank--;
+                if (rank < 1) return false; // rank cannot be less than 1
                 i++;
                 continue;
             }
@@ -175,15 +179,17 @@ bool Position::fen(const std::string& position) {
                 }
                 // going further in the file
                 file += c - '0';
-                if (file >= 8) { // 9 squares in a rank
+                if (file > 8) { // 9 squares in a rank
                     return false;
                 }
             } else {
                 if (!isValidChar(c)) return false; // invalid character for a chess piece
                 Piece piece;
                 SquareIndex squareIndex;
-                uint8_t fileIndex = file % 8;
-                squareIndex = getSquareIndex(files[fileIndex], rank);
+                if (file >= 8) { // the rank is full
+                    return false;
+                }
+                squareIndex = getSquareIndex(files[file], rank);
                 if (c >= 'B' && c <= 'R') { // white piece
                     piece.color = Color::WHITE;
                 } else {
@@ -191,27 +197,42 @@ bool Position::fen(const std::string& position) {
                 }
                 piece.type = charToPiece(c);
                 if (piece.type == PieceType::NONE) return false; // invalid piece type
-                // TODO:: place the piece on the copy of the board
-                
+                // place the piece on the copy of the board
+                tempBoard.placePiece(piece, squareIndex);
                 file++;
                 
             }
             i++;
         }
+        if (rank != 1 || file != 8) return false;
         Color s;
-        if(sideToMove == "w") {
+        if(sTM == "w") {
             s = Color::WHITE;
-        } else if (sideToMove == "b") {
+        } else if (sTM == "b") {
             s = Color::BLACK;
         } else {
             return false;
         }
-        uint8_t cR = 0x0F;
         SquareIndex ePS;
-        enPassantSquare = (enPassant == "-") ? NO_SQUARE : convertChessNotation(enPassant).value();
-        // this is important for the 50-move rule
-        uint8_t hM = halfMoveCount;
-        uint8_t fM = fullMoveCount;
+        if (enPassant == "-") {
+            ePS = NO_SQUARE;
+        } else {
+            std::optional<SquareIndex> v = convertChessNotation(enPassant);
+            if (v.has_value()) {
+                ePS = v.value();
+            } else {
+                return false;
+            }
+        }
+        this->board = tempBoard;
+        this->enPassantSquare = ePS;
+        this->fullMoveCount = fMC;
+        this->halfMoveCount = hMC;
+        this->sideToMove = s;
+        this->initialPosition = false;
+        this->castlingRights = 0x0F;
+        
+
         return true;
     } else {
         return false;

@@ -37,6 +37,8 @@ class Position {
 
         bool getInitialPosition() const;
 
+        uint8_t getCastlingRights() const;
+
         // all the setters
         void setSideToMove(Color sideToMove);
 
@@ -53,6 +55,8 @@ class Position {
         bool fen(const std::string& position);
 
         bool isValidChar(const char c);
+
+
 
         PieceType charToPiece(const char c);
 
