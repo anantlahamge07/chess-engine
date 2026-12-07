@@ -297,9 +297,36 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
     case MoveFlags::CASTLE:
         this->setHalfMoveCount(this->halfMoveCount + 1);
         this->board.placePiece(piece, move.to); // move the king to the destination
-        // this->board.placePiece()
-
-        break;
+        uint8_t square = move.to.square;
+        SquareIndex rookIndexFrom;
+        SquareIndex rookIndexTo;
+        Piece rook;
+        switch (square)
+        {
+        case 6:
+            rookIndexFrom.square = square + 1; // rook from
+            rook = this->board.retrievePiece(rookIndexFrom);
+            rookIndexTo.square = square - 1; // rook destination
+            break;
+        case 2:
+            rookIndexFrom.square = square - 2; // rook from
+            rook = this->board.retrievePiece(rookIndexFrom);
+            rookIndexTo.square = square + 1; // rook destination
+            break;
+        case 62:
+            rookIndexFrom.square = square + 1; // rook from
+            rook = this->board.retrievePiece(rookIndexFrom);
+            rookIndexTo.square = square - 1; // rook destination
+            break;
+        case 58:
+            rookIndexFrom.square = square - 2; // rook from
+            rook = this->board.retrievePiece(rookIndexFrom);
+            rookIndexTo.square = square + 1; // rook destination
+            break;
+        default:
+            break;
+        }
+        this->board.movePiece(rookIndexFrom, rookIndexTo); // move the rook 
     case MoveFlags::DOUBLE_PAWN_PUSH:
         this->setHalfMoveCount(0);
         this->board.placePiece(piece, move.to);
