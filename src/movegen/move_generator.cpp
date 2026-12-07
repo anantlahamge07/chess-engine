@@ -97,7 +97,7 @@ void MoveGenerator::generateMovesHelper(const Position& position, SquareIndex fr
             if (!inBound) {
                 break;
             }
-            SquareIndex to{(8 * (newRank - 1)) + newFile};
+            SquareIndex to{ static_cast<uint8_t> ((8 * (newRank - 1)) + newFile)};
             if (isFriendlyPiece(position, to) && !isSquareEmpty(position, to)) {
                 break;
             }
@@ -251,7 +251,7 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
     if (!inBound) {
         return;
     }
-    SquareIndex to{(8 * (newRank - 1)) + newFile}; // the target square
+    SquareIndex to{static_cast<uint8_t> ((8 * (newRank - 1)) + newFile)}; // the target square
     Move move{
         .from = from,
         .to = to,
@@ -296,7 +296,7 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
             moves.push_back(move);
             newRank = rank;
             newRank = rank + forward * 2;
-            SquareIndex d1{(8 * (newRank - 1)) + newFile};
+            SquareIndex d1{static_cast<uint8_t> ((8 * (newRank - 1)) + newFile)};
             // double pawn push
             if (rank == startRank) {
                 if (isSquareEmpty(position, d1)) {
@@ -318,7 +318,7 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
     newRank = rank + forward;
     inBound = (newFile >= 0 && newFile <= 7) && (newRank >= 1 && newRank <= 8);
     if (inBound) {
-        SquareIndex d{(8 * (newRank - 1)) + newFile}; // the target square
+        SquareIndex d{static_cast<uint8_t> ((8 * (newRank - 1)) + newFile)}; // the target square
         if (newRank == promoRank) {
             Move moveq{
                 .from = from,
@@ -379,7 +379,7 @@ void MoveGenerator::generatePawnMoves(const Position& position, SquareIndex from
     newRank = rank + forward;
     inBound = (newFile >= 0 && newFile <= 7) && (newRank >= 1 && newRank <= 8);
     if (inBound) {
-        SquareIndex d1{(8 * (newRank - 1)) + newFile}; // the target square
+        SquareIndex d1{static_cast<uint8_t> ((8 * (newRank - 1)) + newFile)}; // the target square
         if (newRank == promoRank) {
             Move moveq{
                 .from = from,
