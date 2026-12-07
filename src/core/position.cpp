@@ -265,25 +265,27 @@ bool Position::fen(const std::string& position) {
 
 
 }
-void Position::makeMove(UndoInfo& undoInfo, Position& position, SquareIndex from, SquareIndex to) {
-    Piece piece = this->board.retrievePiece(from);
-    this->board.removePiece(from); // removing the piece from the previous position
-    bool isFriendPiece = this->board.retrievePiece(to).color == position.getSideToMove();
-    if (this->board.is_occupied(to) && isFriendPiece) { // we cannot make move, if ther's a friendly piece on the destination
-        return;
+std::optional<UndoInfo> Position::makeMove(Move move) {
+    UndoInfo undoInfo;
+    Piece piece = this->board.retrievePiece(move.from);
+    this->board.removePiece(move.from); // removing the piece from the previous position
+    bool isFriendPiece = this->board.retrievePiece(move.to).color == this->getSideToMove();
+    if (this->board.is_occupied(move.to) && isFriendPiece) { // we cannot make move, if ther's a friendly piece on the destination
+        return std::nullopt;
     }
-    if (this->board.is_occupied(to)) { // enemy's piece
-        Piece enemyPiece = this->board.retrievePiece(to);
+    if (this->board.is_occupied(move.to)) { // enemy's piece
+        Piece enemyPiece = this->board.retrievePiece(move.to);
         undoInfo.piece = enemyPiece;
-        this->board.placePiece(piece, to); // capture the piece
-        position.setHalfMoveCount(0);
-        position.setFullMoveCount(position.getFullMoveCount() + 1);
+        this->board.placePiece(piece, move.to); // capture the piece
+        this->setHalfMoveCount(0);
+        this->setFullMoveCount(this->getFullMoveCount() + 1);
     } else { // the square is empty
-        position.setHalfMoveCount(position.getHalfMoveCount() + 1);
-        position.setFullMoveCount(position.getFullMoveCount() + 1);
+        this->setHalfMoveCount(this->getHalfMoveCount() + 1);
+        this->setFullMoveCount(this->getFullMoveCount() + 1);
+        this->board.placePiece(piece, move.to); // just place the piece
     }
 
 }
-void Position::undoMove(UndoInfo undoInfo, Position& position, SquareIndex from, SquareIndex to) {
+void Position::undoMove(Move move, UndoInfo undoInfo) {
     return;
 }
