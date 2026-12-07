@@ -271,7 +271,11 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
     Piece capturedPiece = this->board.retrievePiece(move.to); // the piece to be captured
     SquareIndex besidePawn;
     if (move.moveFlags == MoveFlags::EN_PASSANT) { // if en passant
-        besidePawn.square = move.to.square - 1;
+        if (this->sideToMove == Color::WHITE) {
+            besidePawn.square = move.to.square - 8;
+        } else {
+            besidePawn.square = move.to.square + 8;
+        }
         capturedPiece = this->board.retrievePiece(besidePawn); // the pawn on the side of it
     }
     // storing all the old value
@@ -286,47 +290,46 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
         return std::nullopt;
     }
     this->board.removePiece(move.from); // removing the piece from the previous position
-    if (this->board.is_occupied(move.to)) { // enemy's piece
-        MoveFlags moveFlag = move.moveFlags;
-        switch (moveFlag)
-        {
-        case MoveFlags::CASTLE:
+    MoveFlags moveFlag = move.moveFlags;
+    this->enPassantSquare = NO_SQUARE;
+    switch (moveFlag)
+    {
+    case MoveFlags::CASTLE:
+        this->setHalfMoveCount(this->halfMoveCount + 1);
+        this->board.placePiece(piece, move.to); // move the king to the destination
+        // this->board.placePiece()
+
+        break;
+    case MoveFlags::DOUBLE_PAWN_PUSH:
+        this->setHalfMoveCount(0);
+        this->board.placePiece(piece, move.to);
+        if (this->sideToMove == Color::WHITE) {
+            this->enPassantSquare.square = move.from.square + 8; // for the white side
+        } else {
+            this->enPassantSquare.square = move.from.square - 8; // for the black side
+
+        }
+        break;
+
+    case MoveFlags::EN_PASSANT:
+        this->setHalfMoveCount(this->halfMoveCount + 1);
+        this->setHalfMoveCount(0);
+        this->board.placePiece(piece, move.to); // capture the piece
+        this->board.removePiece(besidePawn); // also remove the pawn beside it
+        break;
+    case MoveFlags::PROMOTION:
+        Piece promotion;
+        promotion.color = this->sideToMove;
+        promotion.type = move.promotion;
+        this->board.placePiece(promotion, move.to); // promoting the pawn to the desired piece
+        break;
         
-            this->board.placePiece(piece, move.to); // move the king to the destination
-            // this->board.placePiece()
-            this->enPassantSquare = NO_SQUARE;
-
-            break;
-        case MoveFlags::DOUBLE_PAWN_PUSH:
-            this->board.placePiece(piece, move.to);
-            this->enPassantSquare.square = move.from.square + 8; // setting the enPassant square 
-            break;
-
-        case MoveFlags::EN_PASSANT:
-            this->enPassantSquare = NO_SQUARE;
-            this->board.placePiece(piece, move.to); // capture the piece
-            this->board.removePiece(besidePawn); // also remove the pawn beside it
-            break;
-        case MoveFlags::PROMOTION:
-            this->enPassantSquare = NO_SQUARE;
-            Piece promotion;
-            promotion.color = this->sideToMove;
-            promotion.type = move.promotion;
-            this->board.placePiece(promotion, move.to); // promoting the pawn to the desired piece
-            break;
-            
-        default: // normal move
-            this->enPassantSquare = NO_SQUARE;
-            this->board.placePiece(piece, move.to);
+    default: // normal move
+        this->setHalfMoveCount(this->halfMoveCount + 1);
+        this->board.placePiece(piece, move.to);
         break;
     }
-        this->setHalfMoveCount(0);
-        this->setFullMoveCount(this->getFullMoveCount() + 1);
-    } else { // the square is empty
-        this->setHalfMoveCount(this->getHalfMoveCount() + 1);
-        this->setFullMoveCount(this->getFullMoveCount() + 1);
-        this->board.placePiece(piece, move.to); // just place the piece
-    }
+    
     // flipping the side to move
     if (this->sideToMove == Color::WHITE) {
         this->sideToMove = Color::BLACK;
