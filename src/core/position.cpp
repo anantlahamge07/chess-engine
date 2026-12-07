@@ -268,15 +268,58 @@ bool Position::fen(const std::string& position) {
 std::optional<UndoInfo> Position::makeMove(Move move) {
     UndoInfo undoInfo;
     Piece piece = this->board.retrievePiece(move.from);
-    this->board.removePiece(move.from); // removing the piece from the previous position
-    bool isFriendPiece = this->board.retrievePiece(move.to).color == this->getSideToMove();
-    if (this->board.is_occupied(move.to) && isFriendPiece) { // we cannot make move, if ther's a friendly piece on the destination
+    Piece capturedPiece = this->board.retrievePiece(move.to); // the piece to be captured
+    SquareIndex besidePawn;
+    if (move.moveFlags == MoveFlags::EN_PASSANT) { // if en passant
+        besidePawn.square = move.to.square - 1;
+        capturedPiece = this->board.retrievePiece(besidePawn); // the pawn on the side of it
+    }
+    // storing all the old value
+    undoInfo.piece = capturedPiece;
+    undoInfo.castlingRights = this->castlingRights;
+    undoInfo.enPassantSquare = this->enPassantSquare;
+    undoInfo.halfMoveCount = this->halfMoveCount;
+
+    
+    bool isFriendPiece = capturedPiece.color == this->getSideToMove();
+    if (this->board.is_occupied(move.to) && isFriendPiece) { // we cannot make move, if there's a friendly piece on the destination
         return std::nullopt;
     }
+    this->board.removePiece(move.from); // removing the piece from the previous position
     if (this->board.is_occupied(move.to)) { // enemy's piece
-        Piece enemyPiece = this->board.retrievePiece(move.to);
-        undoInfo.piece = enemyPiece;
-        this->board.placePiece(piece, move.to); // capture the piece
+        MoveFlags moveFlag = move.moveFlags;
+        switch (moveFlag)
+        {
+        case MoveFlags::CASTLE:
+        
+            this->board.placePiece(piece, move.to); // move the king to the destination
+            // this->board.placePiece()
+            this->enPassantSquare = NO_SQUARE;
+
+            break;
+        case MoveFlags::DOUBLE_PAWN_PUSH:
+            this->board.placePiece(piece, move.to);
+            this->enPassantSquare.square = move.from.square + 8; // setting the enPassant square 
+            break;
+
+        case MoveFlags::EN_PASSANT:
+            this->enPassantSquare = NO_SQUARE;
+            this->board.placePiece(piece, move.to); // capture the piece
+            this->board.removePiece(besidePawn); // also remove the pawn beside it
+            break;
+        case MoveFlags::PROMOTION:
+            this->enPassantSquare = NO_SQUARE;
+            Piece promotion;
+            promotion.color = this->sideToMove;
+            promotion.type = move.promotion;
+            this->board.placePiece(promotion, move.to); // promoting the pawn to the desired piece
+            break;
+            
+        default: // normal move
+            this->enPassantSquare = NO_SQUARE;
+            this->board.placePiece(piece, move.to);
+        break;
+    }
         this->setHalfMoveCount(0);
         this->setFullMoveCount(this->getFullMoveCount() + 1);
     } else { // the square is empty
@@ -284,7 +327,14 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
         this->setFullMoveCount(this->getFullMoveCount() + 1);
         this->board.placePiece(piece, move.to); // just place the piece
     }
-
+    // flipping the side to move
+    if (this->sideToMove == Color::WHITE) {
+        this->sideToMove = Color::BLACK;
+    } else {
+        this->sideToMove = Color::WHITE;
+    }
+    std::optional<UndoInfo> res = undoInfo;
+    return res;
 }
 void Position::undoMove(Move move, UndoInfo undoInfo) {
     return;

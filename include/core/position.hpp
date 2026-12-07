@@ -56,7 +56,7 @@ class Position {
 
         bool isValidChar(const char c);
 
-        std::optional<UndoInfo> Position::makeMove(Move move);
+        std::optional<UndoInfo> makeMove(Move move);
         void undoMove(Move move, UndoInfo undoInfo);
 
         PieceType charToPiece(const char c);
