@@ -292,43 +292,42 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
     this->board.removePiece(move.from); // removing the piece from the previous position
     MoveFlags moveFlag = move.moveFlags;
     this->enPassantSquare = NO_SQUARE;
+    uint8_t square = move.to.square;
+    SquareIndex rookIndexFrom;
+    SquareIndex rookIndexTo;
+    Piece rook;
     switch (moveFlag)
     {
-    case MoveFlags::CASTLE:
-        this->setHalfMoveCount(this->halfMoveCount + 1);
-        this->board.placePiece(piece, move.to); // move the king to the destination
-        uint8_t square = move.to.square;
-        SquareIndex rookIndexFrom;
-        SquareIndex rookIndexTo;
-        Piece rook;
-        switch (square)
-        {
-        case 6:
-            rookIndexFrom.square = square + 1; // rook from
-            rook = this->board.retrievePiece(rookIndexFrom);
-            rookIndexTo.square = square - 1; // rook destination
+        case MoveFlags::CASTLE:
+            this->board.placePiece(piece, move.to); // move the king to the destination
+            switch (square)
+            {
+            case 6:
+                rookIndexFrom.square = square + 1; // rook from
+                rook = this->board.retrievePiece(rookIndexFrom);
+                rookIndexTo.square = square - 1; // rook destination
+                break;
+            case 2:
+                rookIndexFrom.square = square - 2; // rook from
+                rook = this->board.retrievePiece(rookIndexFrom);
+                rookIndexTo.square = square + 1; // rook destination
+                break;
+            case 62:
+                rookIndexFrom.square = square + 1; // rook from
+                rook = this->board.retrievePiece(rookIndexFrom);
+                rookIndexTo.square = square - 1; // rook destination
+                break;
+            case 58:
+                rookIndexFrom.square = square - 2; // rook from
+                rook = this->board.retrievePiece(rookIndexFrom);
+                rookIndexTo.square = square + 1; // rook destination
+                break;
+            default:
+                break;
+            }
+            this->board.movePiece(rookIndexFrom, rookIndexTo); // move the rook 
             break;
-        case 2:
-            rookIndexFrom.square = square - 2; // rook from
-            rook = this->board.retrievePiece(rookIndexFrom);
-            rookIndexTo.square = square + 1; // rook destination
-            break;
-        case 62:
-            rookIndexFrom.square = square + 1; // rook from
-            rook = this->board.retrievePiece(rookIndexFrom);
-            rookIndexTo.square = square - 1; // rook destination
-            break;
-        case 58:
-            rookIndexFrom.square = square - 2; // rook from
-            rook = this->board.retrievePiece(rookIndexFrom);
-            rookIndexTo.square = square + 1; // rook destination
-            break;
-        default:
-            break;
-        }
-        this->board.movePiece(rookIndexFrom, rookIndexTo); // move the rook 
     case MoveFlags::DOUBLE_PAWN_PUSH:
-        this->setHalfMoveCount(0);
         this->board.placePiece(piece, move.to);
         if (this->sideToMove == Color::WHITE) {
             this->enPassantSquare.square = move.from.square + 8; // for the white side
@@ -339,33 +338,35 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
         break;
 
     case MoveFlags::EN_PASSANT:
-        this->setHalfMoveCount(this->halfMoveCount + 1);
-        this->setHalfMoveCount(0);
         this->board.placePiece(piece, move.to); // capture the piece
         this->board.removePiece(besidePawn); // also remove the pawn beside it
         break;
-    case MoveFlags::PROMOTION:
+        case MoveFlags::PROMOTION:
         Piece promotion;
         promotion.color = this->sideToMove;
         promotion.type = move.promotion;
         this->board.placePiece(promotion, move.to); // promoting the pawn to the desired piece
         break;
-        
-    default: // normal move
-        this->setHalfMoveCount(this->halfMoveCount + 1);
+        default: // normal move
         this->board.placePiece(piece, move.to);
         break;
     }
     
+    if (piece.type == PieceType::PAWN || !(capturedPiece.type == EmptyPiece.type)) {
+        this->halfMoveCount = 0;
+    } else {
+        this->halfMoveCount++;
+    }
     // flipping the side to move
     if (this->sideToMove == Color::WHITE) {
         this->sideToMove = Color::BLACK;
     } else {
+        this->fullMoveCount++;
         this->sideToMove = Color::WHITE;
     }
     std::optional<UndoInfo> res = undoInfo;
     return res;
 }
-void Position::undoMove(Move move, UndoInfo undoInfo) {
-    return;
-}
+// void Position::undoMove(Move move, UndoInfo undoInfo) {
+//     return;
+// }
