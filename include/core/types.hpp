@@ -11,7 +11,7 @@ enum class Color: uint8_t {
 };
 
 enum class PieceType: uint8_t {
-    NONE,
+    NONE, // for empty pieces(empty squares)
     PAWN,
     KNIGHT,
     BISHOP,
@@ -76,3 +76,40 @@ struct UndoInfo {
 // TODO:: implement me
 // // represents 64 squares using a 64 bit integer
 // uint64_t bitBoard;
+
+// TODO:: move all of us somewhere else 
+constexpr const Offset knightOffsets[8] = {
+    {1, 2},
+    {2, 1},
+    {2, -1},
+    {1, -2},
+    {-1, -2},
+    {-2, -1},
+    {-2, 1},
+    {-1, 2}
+};
+
+constexpr const Offset kingOffsets[8] = {
+    { 0, +1}, {+1, +1}, {+1,  0}, {+1, -1},
+    { 0, -1}, {-1, -1}, {-1,  0}, {-1, +1}
+};
+
+// Sliders: each offset is a DIRECTION, repeated until blocked
+constexpr const Offset rookDirections[4] = {
+    { 0, +1},   // up
+    { 0, -1},   // down
+    {+1,  0},   // right
+    {-1,  0}    // left
+};
+
+constexpr const Offset bishopDirections[4] = {
+    {+1, +1},   // up-right
+    {-1, +1},   // up-left
+    {+1, -1},   // down-right
+    {-1, -1}    // down-left
+};
+
+constexpr const Offset queenDirections[8] = {
+    { 0, +1}, { 0, -1}, {+1,  0}, {-1,  0},   // rook
+    {+1, +1}, {-1, +1}, {+1, -1}, {-1, -1}    // bishop
+};

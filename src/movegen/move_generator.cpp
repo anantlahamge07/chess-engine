@@ -2,41 +2,6 @@
 #include "../../include/core/square.hpp"
 #include "../../include/core/types.hpp"
 
-constexpr const Offset knightOffsets[8] = {
-    {1, 2},
-    {2, 1},
-    {2, -1},
-    {1, -2},
-    {-1, -2},
-    {-2, -1},
-    {-2, 1},
-    {-1, 2}
-};
-
-constexpr const Offset kingOffsets[8] = {
-    { 0, +1}, {+1, +1}, {+1,  0}, {+1, -1},
-    { 0, -1}, {-1, -1}, {-1,  0}, {-1, +1}
-};
-
-// Sliders: each offset is a DIRECTION, repeated until blocked
-constexpr const Offset rookDirections[4] = {
-    { 0, +1},   // up
-    { 0, -1},   // down
-    {+1,  0},   // right
-    {-1,  0}    // left
-};
-
-constexpr const Offset bishopDirections[4] = {
-    {+1, +1},   // up-right
-    {-1, +1},   // up-left
-    {+1, -1},   // down-right
-    {-1, -1}    // down-left
-};
-
-constexpr const Offset queenDirections[8] = {
-    { 0, +1}, { 0, -1}, {+1,  0}, {-1,  0},   // rook
-    {+1, +1}, {-1, +1}, {+1, -1}, {-1, -1}    // bishop
-};
 std::vector<Move> MoveGenerator::generatePseudoLegalMoves(const Position &position) {
     const Board& board = position.getBoard();
     std::vector<Move> moves;

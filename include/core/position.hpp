@@ -23,6 +23,8 @@ class Position {
         bool isValidChar(const char c);
         
         PieceType charToPiece(const char c);
+
+        bool checkThreat(SquareIndex square, PieceType pieceType, Color color) const;
     public:
         Position();
 
@@ -58,11 +60,11 @@ class Position {
 
         bool fen(const std::string& position);
 
-
         std::optional<UndoInfo> makeMove(Move move);
 
         void undoMove(Move move, UndoInfo undoInfo);
 
+        bool isSquareAttacked(SquareIndex square, Color color) const;
 
 
 };

@@ -326,6 +326,7 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
     {
         case MoveFlags::CASTLE:
             this->board.placePiece(piece, move.to); // move the king to the destination
+            // TODO:: create a helper for this
             switch (square)
             {
             case 6: // right white rook
@@ -399,7 +400,7 @@ void Position::undoMove(Move move, UndoInfo undoInfo) {
     } else {
         this->sideToMove = Color::WHITE;
     }
-    if (this->sideToMove == Color::BLACK) { 
+    if (this->sideToMove == Color::BLACK) {
         this->fullMoveCount--; // only if the move was made by the black side
     }
     // restoring the values
@@ -434,6 +435,7 @@ void Position::undoMove(Move move, UndoInfo undoInfo) {
         break;
     case MoveFlags::CASTLE:
         this->board.placePiece(piece, move.from); // placing the main piece on it's previous position
+        // TODO:: create a helper for this
         switch (square)
         {
         case 6: // right white rook
@@ -466,4 +468,48 @@ void Position::undoMove(Move move, UndoInfo undoInfo) {
         this->board.placePiece(piece, move.from); // placing the main piece on it's previous position
         break;
     }
+}
+
+bool Position::checkThreat(SquareIndex square, PieceType pieceType, Color color) const {
+    bool threat = false;
+    switch (pieceType)
+    {
+    case PieceType::PAWN:
+        break;
+    case PieceType::BISHOP:
+        break;
+    case PieceType::KING:
+        break;
+    case PieceType::KNIGHT:
+        break;
+    case PieceType::QUEEN:
+        break;
+    case PieceType::ROOK:
+        break;
+    case PieceType::NONE: // empty piece
+        break;
+    
+    default:
+        break;
+    }
+    return threat;
+}
+// checks, whether the given square can be attacked by the opponenet
+bool Position::isSquareAttacked(SquareIndex square, Color color) const {
+    bool underThreat = false;
+    underThreat = checkThreat(square, PieceType::BISHOP, color);
+    if (underThreat) return true;
+    underThreat = checkThreat(square, PieceType::PAWN, color);
+    if (underThreat) return true;
+    underThreat = checkThreat(square, PieceType::KING,   color);
+    if (underThreat) return true;
+    underThreat = checkThreat(square, PieceType::KNIGHT, color);
+    if (underThreat) return true;
+    underThreat = checkThreat(square, PieceType::QUEEN, color);
+    if (underThreat) return true;
+    underThreat = checkThreat(square, PieceType::ROOK, color);
+    if (underThreat) return true;
+    underThreat = checkThreat(square, PieceType::NONE, color);
+    if (underThreat) return true;
+    return underThreat;
 }
