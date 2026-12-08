@@ -23,5 +23,6 @@ add_executable(tests
     tests/fenTests.cpp
     tests/specialMoveTests.cpp
     tests/makeMoveTests.cpp
+    tests/undoMoveTests.cpp
 )
 target_link_libraries(tests PRIVATE engine)

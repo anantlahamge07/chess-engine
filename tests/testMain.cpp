@@ -9,6 +9,7 @@ void runMoveGenTests();
 void runFenTests();
 void runSpecialMoveTests();
 void runMakeMoveTests();
+void runUndoMoveTests();
 
 int main() {
     std::cout << "--- move generator ---\n";
@@ -19,6 +20,8 @@ int main() {
     runSpecialMoveTests();
     std::cout << "\n--- makeMove ---\n";
     runMakeMoveTests();
+    std::cout << "\n--- undoMove ---\n";
+    runUndoMoveTests();
 
     std::cout << "\n" << passed << " passed, " << failed << " failed\n";
     return failed == 0 ? 0 : 1;

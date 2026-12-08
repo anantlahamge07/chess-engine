@@ -392,6 +392,7 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
     std::optional<UndoInfo> res = undoInfo;
     return res;
 }
-// void Position::undoMove(Move move, UndoInfo undoInfo) {
-//     return;
-// }
+void Position::undoMove(Move move, UndoInfo undoInfo) {
+    
+    return;
+}
