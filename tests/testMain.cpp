@@ -10,6 +10,7 @@ void runFenTests();
 void runSpecialMoveTests();
 void runMakeMoveTests();
 void runUndoMoveTests();
+void runAttackTests();
 
 int main() {
     std::cout << "--- move generator ---\n";
@@ -22,6 +23,8 @@ int main() {
     runMakeMoveTests();
     std::cout << "\n--- undoMove ---\n";
     runUndoMoveTests();
+    std::cout << "\n--- isSquareAttacked ---\n";
+    runAttackTests();
 
     std::cout << "\n" << passed << " passed, " << failed << " failed\n";
     return failed == 0 ? 0 : 1;

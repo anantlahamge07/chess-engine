@@ -78,7 +78,7 @@ void MoveGenerator::generateMovesHelper(const Position& position, SquareIndex fr
                 break;
             }
             if (!sliding) {
-                break;;
+                break;
             }
         }
     

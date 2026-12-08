@@ -471,19 +471,31 @@ void Position::undoMove(Move move, UndoInfo undoInfo) {
 }
 
 // helper for checkThreat
-bool Position::checkThreatHelper(SquareIndex square, std::span<const Offset> offsets, PieceType type, Color color) const {
+bool Position::checkThreatHelper(SquareIndex square, std::span<const Offset> offsets, PieceType type, Color color, bool sliding) const {
     for (const Offset offset: offsets)
     {
         
         uint8_t file = square.square % 8;
         uint8_t rank = getRank(square);
-        uint8_t newFile = file += offset.file;
-        uint8_t newRank = rank += offset.rank;
-        SquareIndex target = getSquareIndex(files[newFile], newRank); // enemy's predicted position
-        Piece piece = this->board.retrievePiece(target);
-        if (piece.type == type && piece.color == color) {
-            return true;
+        while (true)
+        {
+            int newFile = file += offset.file;
+            int newRank = rank += offset.rank;
+            bool inBound = (newFile >= 0 && newFile <= 7) && (newRank >= 1 && newRank <= 8);
+            if (!inBound) {
+                continue;
+            }
+            SquareIndex target = getSquareIndex(files[newFile], newRank); // enemy's predicted position
+            Piece piece = this->board.retrievePiece(target);
+            if (piece.type == type && piece.color == color) { // found a enemy's piece of the same type
+                return true;
+            }
+            if (!sliding) {
+                break;
+            }
+            
         }
+        
     }
     return false;
 }
@@ -494,21 +506,21 @@ bool Position::checkThreat(SquareIndex square, PieceType pieceType, Color color)
     switch (pieceType)
     {
     case PieceType::PAWN:
-    break;
+        break;
     case PieceType::BISHOP:
-        threat = this->checkThreatHelper(square, bishopDirections, PieceType::BISHOP, color);
+        threat = this->checkThreatHelper(square, bishopDirections, PieceType::BISHOP, color, true);
         break;
     case PieceType::KING:
-        threat = this->checkThreatHelper(square, kingOffsets, PieceType::KING, color);
+        threat = this->checkThreatHelper(square, kingOffsets, PieceType::KING, color, false);
         break;
     case PieceType::KNIGHT:
-        threat = this->checkThreatHelper(square, knightOffsets, PieceType::KNIGHT, color);
+        threat = this->checkThreatHelper(square, knightOffsets, PieceType::KNIGHT, color, false);
         break;
     case PieceType::QUEEN:
-        threat = this->checkThreatHelper(square, queenDirections, PieceType::QUEEN, color);
+        threat = this->checkThreatHelper(square, queenDirections, PieceType::QUEEN, color, true);
         break;
     case PieceType::ROOK:
-        threat = this->checkThreatHelper(square, rookDirections, PieceType::ROOK, color);
+        threat = this->checkThreatHelper(square, rookDirections, PieceType::ROOK, color, true);
         break;
     default:
         break;

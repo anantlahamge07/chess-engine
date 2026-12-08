@@ -26,7 +26,7 @@ class Position {
 
         bool checkThreat(SquareIndex square, PieceType pieceType, Color color) const;
 
-        bool checkThreatHelper(SquareIndex square, std::span<const Offset> offsets, PieceType type, Color color) const;
+        bool checkThreatHelper(SquareIndex square, std::span<const Offset> offsets, PieceType type, Color color, bool sliding) const;
 
     public:
         Position();
