@@ -16,9 +16,13 @@ class Position {
         // this is important for the 50-move rule
         uint8_t halfMoveCount;
         uint32_t fullMoveCount;
-
-
-
+        
+        // helpers
+        void removeRights(SquareIndex squareIndex);
+        
+        bool isValidChar(const char c);
+        
+        PieceType charToPiece(const char c);
     public:
         Position();
 
@@ -54,14 +58,11 @@ class Position {
 
         bool fen(const std::string& position);
 
-        bool isValidChar(const char c);
-        void removeRights(SquareIndex squareIndex);
 
         std::optional<UndoInfo> makeMove(Move move);
-        
+
         void undoMove(Move move, UndoInfo undoInfo);
 
-        PieceType charToPiece(const char c);
 
 
 };

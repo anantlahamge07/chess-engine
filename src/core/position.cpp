@@ -322,7 +322,6 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
     uint8_t square = move.to.square;
     SquareIndex rookIndexFrom;
     SquareIndex rookIndexTo;
-    Piece rook;
     switch (moveFlag)
     {
         case MoveFlags::CASTLE:
@@ -331,22 +330,18 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
             {
             case 6: // right white rook
                 rookIndexFrom.square = square + 1; // rook from
-                rook = this->board.retrievePiece(rookIndexFrom);
                 rookIndexTo.square = square - 1; // rook destination
                 break;
             case 2: // left white rook
                 rookIndexFrom.square = square - 2; // rook from
-                rook = this->board.retrievePiece(rookIndexFrom);
                 rookIndexTo.square = square + 1; // rook destination
                 break;
             case 62: // right black rook
                 rookIndexFrom.square = square + 1; // rook from
-                rook = this->board.retrievePiece(rookIndexFrom);
                 rookIndexTo.square = square - 1; // rook destination
                 break;
             case 58: // left black rook
                 rookIndexFrom.square = square - 2; // rook from
-                rook = this->board.retrievePiece(rookIndexFrom);
                 rookIndexTo.square = square + 1; // rook destination
                 break;
             default:
