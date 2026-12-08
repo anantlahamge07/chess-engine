@@ -369,7 +369,7 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
         promotion.type = move.promotion;
         this->board.placePiece(promotion, move.to); // promoting the pawn to the desired piece
         break;
-        default: // normal move
+    default: // normal move
         this->board.placePiece(piece, move.to);
         break;
     }
@@ -393,6 +393,50 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
     return res;
 }
 void Position::undoMove(Move move, UndoInfo undoInfo) {
-    
+    // flipping the side to move first
+    if (this->sideToMove == Color::WHITE) {
+        this->sideToMove = Color::BLACK;
+    } else {
+        this->sideToMove = Color::WHITE;
+    }
+    if (this->sideToMove == Color::BLACK) { 
+        this->fullMoveCount--; // only if the move was made by the black side
+    }
+    // restoring the values
+    this->castlingRights = undoInfo.castlingRights;
+    this->enPassantSquare = undoInfo.enPassantSquare;
+    this->halfMoveCount = undoInfo.halfMoveCount;
+
+    // for undoMove
+    // struct UndoInfo {
+        //     Piece piece;
+        //     uint8_t castlingRights;
+        //     SquareIndex enPassantSquare;
+        //     uint8_t halfMoveCount;
+        
+        // };
+    // put the board back
+    Piece piece = this->board.retrievePiece(move.to);
+    this->board.removePiece(move.to); // removing it from the to position
+    Piece capturedPiece = undoInfo.piece;
+    MoveFlags moveFlag = move.moveFlags;
+    switch (moveFlag)
+    {
+    case MoveFlags::PROMOTION:
+        Piece pawn;
+        pawn.color = this->sideToMove;
+        pawn.type = PieceType::PAWN;
+        this->placePiece(pawn, move.from); // placing the pawn back to the from square
+        break;
+    case MoveFlags::CASTLE:
+        
+        break;
+    case MoveFlags::EN_PASSANT:
+        break;
+    default: // normal move    
+        this->board.placePiece(capturedPiece, move.to); // placing the captured piece back to the destination
+        this->board.placePiece(piece, move.from); // placing the main piece on it's previous position
+        break;
+    }
     return;
 }
