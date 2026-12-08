@@ -55,8 +55,10 @@ class Position {
         bool fen(const std::string& position);
 
         bool isValidChar(const char c);
+        void removeRights(SquareIndex squareIndex);
 
         std::optional<UndoInfo> makeMove(Move move);
+        
         void undoMove(Move move, UndoInfo undoInfo);
 
         PieceType charToPiece(const char c);

@@ -265,6 +265,33 @@ bool Position::fen(const std::string& position) {
 
 
 }
+void Position::removeRights(SquareIndex squareIndex) {
+    switch (squareIndex.square)
+    {
+    case 0:
+        this->castlingRights &= ~(static_cast<uint8_t> (CastlingRights::WHITE_QUEENSIDE)); // flipping the bits of the flag and then doing bitwise and with the current castling rights
+        break;
+    case 4:
+        this->castlingRights &= ~(static_cast<uint8_t> (CastlingRights::WHITE_KINGSIDE)); // for K
+        this->castlingRights &= ~(static_cast<uint8_t> (CastlingRights::WHITE_QUEENSIDE)); // for Q
+        break;
+    case 7:
+        this->castlingRights &= ~(static_cast<uint8_t> (CastlingRights::WHITE_KINGSIDE)); // for K
+        break;
+    case 56:
+        this->castlingRights &= ~(static_cast<uint8_t> (CastlingRights::BLACK_QUEENSIDE)); // for q
+        break;
+        case 60:
+        this->castlingRights &= ~(static_cast<uint8_t> (CastlingRights::BLACK_KINGSIDE)); // for k
+        this->castlingRights &= ~(static_cast<uint8_t> (CastlingRights::BLACK_QUEENSIDE)); // for q
+        break;
+    case 63:    
+        this->castlingRights &= ~(static_cast<uint8_t> (CastlingRights::BLACK_KINGSIDE)); // for k
+        break;
+    default:
+        break;
+    }
+}
 std::optional<UndoInfo> Position::makeMove(Move move) {
     UndoInfo undoInfo;
     Piece piece = this->board.retrievePiece(move.from);
@@ -302,22 +329,22 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
             this->board.placePiece(piece, move.to); // move the king to the destination
             switch (square)
             {
-            case 6:
+            case 6: // right white rook
                 rookIndexFrom.square = square + 1; // rook from
                 rook = this->board.retrievePiece(rookIndexFrom);
                 rookIndexTo.square = square - 1; // rook destination
                 break;
-            case 2:
+            case 2: // left white rook
                 rookIndexFrom.square = square - 2; // rook from
                 rook = this->board.retrievePiece(rookIndexFrom);
                 rookIndexTo.square = square + 1; // rook destination
                 break;
-            case 62:
+            case 62: // right black rook
                 rookIndexFrom.square = square + 1; // rook from
                 rook = this->board.retrievePiece(rookIndexFrom);
                 rookIndexTo.square = square - 1; // rook destination
                 break;
-            case 58:
+            case 58: // left black rook
                 rookIndexFrom.square = square - 2; // rook from
                 rook = this->board.retrievePiece(rookIndexFrom);
                 rookIndexTo.square = square + 1; // rook destination
@@ -351,7 +378,10 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
         this->board.placePiece(piece, move.to);
         break;
     }
-    
+    // removing the rights for from and to both
+    this->removeRights(move.from);
+    this->removeRights(move.to);
+    // updating the halfMoveCount
     if (piece.type == PieceType::PAWN || !(capturedPiece.type == EmptyPiece.type)) {
         this->halfMoveCount = 0;
     } else {
@@ -361,7 +391,7 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
     if (this->sideToMove == Color::WHITE) {
         this->sideToMove = Color::BLACK;
     } else {
-        this->fullMoveCount++;
+        this->fullMoveCount++; // incrementing fullMovecount if black played
         this->sideToMove = Color::WHITE;
     }
     std::optional<UndoInfo> res = undoInfo;
