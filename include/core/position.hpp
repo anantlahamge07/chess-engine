@@ -4,7 +4,7 @@
 #include "board.hpp"
 #include <sstream> // for std::stringstream
 #include <cctype> // for std::isdigit()
-
+#include <span> // for std::span
 class Position {
 
     private:
@@ -25,6 +25,9 @@ class Position {
         PieceType charToPiece(const char c);
 
         bool checkThreat(SquareIndex square, PieceType pieceType, Color color) const;
+
+        bool checkThreatHelper(SquareIndex square, std::span<const Offset> offsets, PieceType type, Color color) const;
+
     public:
         Position();
 

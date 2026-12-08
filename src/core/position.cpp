@@ -470,25 +470,46 @@ void Position::undoMove(Move move, UndoInfo undoInfo) {
     }
 }
 
+// helper for checkThreat
+bool Position::checkThreatHelper(SquareIndex square, std::span<const Offset> offsets, PieceType type, Color color) const {
+    for (const Offset offset: offsets)
+    {
+        
+        uint8_t file = square.square % 8;
+        uint8_t rank = getRank(square);
+        uint8_t newFile = file += offset.file;
+        uint8_t newRank = rank += offset.rank;
+        SquareIndex target = getSquareIndex(files[newFile], newRank); // enemy's predicted position
+        Piece piece = this->board.retrievePiece(target);
+        if (piece.type == type && piece.color == color) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// helper for isSquareAttacked
 bool Position::checkThreat(SquareIndex square, PieceType pieceType, Color color) const {
     bool threat = false;
     switch (pieceType)
     {
     case PieceType::PAWN:
-        break;
+    break;
     case PieceType::BISHOP:
+        threat = this->checkThreatHelper(square, bishopDirections, PieceType::BISHOP, color);
         break;
     case PieceType::KING:
+        threat = this->checkThreatHelper(square, kingOffsets, PieceType::KING, color);
         break;
     case PieceType::KNIGHT:
+        threat = this->checkThreatHelper(square, knightOffsets, PieceType::KNIGHT, color);
         break;
     case PieceType::QUEEN:
+        threat = this->checkThreatHelper(square, queenDirections, PieceType::QUEEN, color);
         break;
     case PieceType::ROOK:
+        threat = this->checkThreatHelper(square, rookDirections, PieceType::ROOK, color);
         break;
-    case PieceType::NONE: // empty piece
-        break;
-    
     default:
         break;
     }

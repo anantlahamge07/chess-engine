@@ -77,7 +77,7 @@ struct UndoInfo {
 // // represents 64 squares using a 64 bit integer
 // uint64_t bitBoard;
 
-// TODO:: move all of us somewhere else 
+// TODO:: move somewhere else 
 constexpr const Offset knightOffsets[8] = {
     {1, 2},
     {2, 1},
