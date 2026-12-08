@@ -9,7 +9,7 @@ A chess engine written in **C++**. The project is being developed incrementally,
 
 ## Project status
 
-The core layer, FEN loading and most of pseudo-legal move generation are done and covered by tests (**73 tests, all passing**). Next up: the remaining special moves (en passant and castling), then make/unmake.
+The core layer, FEN loading, pseudo-legal move generation (including castling and en passant) and `makeMove` are done and covered by **144 passing tests**. In progress: `undoMove`, whose 29 tests are already written. After that come attack detection, legal moves and perft.
 
 ### Implemented
 
@@ -20,26 +20,31 @@ The core layer, FEN loading and most of pseudo-legal move generation are done an
 - **FEN loading** — `Position::fen(const std::string&)` parses all six FEN fields: piece placement, side to move, castling rights (`KQkq` / `-`, stored as bits), en passant square, halfmove clock and fullmove number. It validates the input (rank and square counts, piece letters, digits 1–8, side, castling letters, en passant square) and works on temporaries: the position is only changed if the whole string is valid, otherwise `fen()` returns `false` and the position stays untouched.
 - **Pseudo-legal move generation** — `MoveGenerator::generatePseudoLegalMoves(const Position&)`:
   - knight and king (jumpers) and bishop, rook and queen (sliders), sharing one offset-based helper with file/rank bounds checks, so moves never wrap around the board edges;
-  - pawns: single push, double push from the start rank (flagged `DOUBLE_PAWN_PUSH`), diagonal captures, and promotion to queen, rook, bishop or knight (flagged `PROMOTION`), both as pushes and as captures.
-- **Tests** — a separate `tests` executable with 73 tests, all passing:
+  - pawns: single push, double push from the start rank (flagged `DOUBLE_PAWN_PUSH`), diagonal captures, and promotion to queen, rook, bishop or knight (flagged `PROMOTION`), both as pushes and as captures;
+  - en passant captures (flagged `EN_PASSANT`), using the position's en passant square;
+  - castling on both sides (flagged `CASTLE`), if the right exists and the squares between king and rook are empty. The "not out of, through or into check" rule follows with attack detection.
+- **Making moves** — `Position::makeMove(Move)` plays a move and updates the whole position: board (including the rook in castling, the captured pawn in en passant and the new piece in promotion), side to move, castling rights, en passant square, halfmove clock and fullmove number. It returns an `UndoInfo` with the state needed to take the move back.
+- **Tests** — a separate `tests` executable covering:
   - 31 move generator tests (starting position, every piece type, edge and corner wrap checks, blocking, captures, promotions, side to move);
-  - 42 FEN tests (board placement, game state, all castling combinations, 17 invalid FENs that must be rejected, "unchanged after a rejected FEN", and full-position checks on six reference positions including Kiwipete).
+  - 42 FEN tests (board placement, game state, all castling combinations, 17 invalid FENs that must be rejected, "unchanged after a rejected FEN", and full-position checks on six reference positions including Kiwipete);
+  - 33 special move tests (castling and en passant generation);
+  - 38 `makeMove` tests (the full position and the returned `UndoInfo` after each kind of move);
+  - 29 `undoMove` tests (written, waiting for the implementation).
 
 ### In progress / next
 
-1. **En passant** move generation (uses the position's en passant square, now settable via FEN).
-2. **Castling** move generation (uses the castling-rights bitmask; squares between king and rook must be empty — the "not through check" rule follows once attack detection exists).
-3. Cleanup: remove the narrowing warnings in the move generator, the sign-compare warning in the FEN parser and the duplicated promotion code; drop `isValidChar` in favour of `charToPiece`.
+1. **`undoMove`**: restore the exact position from before a move, using the `Move` and its `UndoInfo`.
+2. **Attack detection** (`isSquareAttacked`), needed for check and for castling legality.
+3. Cleanup: remove the sign-compare warning in the FEN parser and the duplicated promotion code; drop `isValidChar` in favour of `charToPiece`.
 4. Optional: `toFEN()` to write a position back out (useful for debugging and later for UCI output).
 
 ### Planned
 
-1. Make / unmake moves.
-2. Attack detection (`isSquareAttacked`) and legal-move filtering, including check and king safety.
-3. Perft to verify move generation against reference numbers.
-4. Evaluation and search.
-5. UCI interface for playing in chess GUIs.
-6. *Later:* explore deep reinforcement learning — a neural-network evaluation trained through self-play.
+1. Legal-move filtering, including check and king safety.
+2. Perft to verify move generation against reference numbers.
+3. Evaluation and search.
+4. UCI interface for playing in chess GUIs.
+5. *Later:* explore deep reinforcement learning — a neural-network evaluation trained through self-play.
 
 ## Architecture
 
@@ -77,9 +82,9 @@ The engine is planned as a set of layers. Each layer depends only on the layers 
 | **core/board** | Which piece stands on each of the 64 squares; place, move, remove, clear, starting setup, printing | types | Done |
 | **core/position** | Board plus game state: side to move, castling rights, en passant square, move counters | board | Done |
 | **fen** | Load a `Position` from a FEN string (`Position::fen`) with full validation; writing back (`toFEN`) is optional | position, square | Loading done |
-| **movegen** | Generate pseudo-legal moves for the side to move (moves that follow piece rules but may leave the king in check) | position | All pieces and promotion done; en passant and castling missing |
-| **make / unmake** | `makeMove` applies a move to a `Position`; `unmakeMove` restores it exactly using saved state (captured piece, old castling rights, en passant square, halfmove clock) | position, types | Planned |
-| **attacks** | `isSquareAttacked(square, byColor)`, used for check detection and castling legality | position | Planned |
+| **movegen** | Generate pseudo-legal moves for the side to move (moves that follow piece rules but may leave the king in check) | position | Done |
+| **make / unmake** | `makeMove` applies a move to a `Position`; `undoMove` restores it exactly using saved state (captured piece, old castling rights, en passant square, halfmove clock) | position, types | `makeMove` done; `undoMove` in progress |
+| **attacks** | `isSquareAttacked(square, byColor)`, used for check detection and castling legality | position | Next |
 | **legal moves** | Filter pseudo-legal moves: make the move, reject it if the own king is attacked, unmake it | movegen, make/unmake, attacks | Planned |
 | **perft** | Count all move sequences to a given depth and compare with known reference numbers to verify move generation | legal moves, fen | Planned |
 | **eval** | Score a position from the side to move's point of view (material first, then piece-square tables) | position | Planned |
@@ -93,7 +98,7 @@ GUI ──"position fen ... moves ..."──► UCI ──► FEN ──► Posi
 GUI ──"go"──────────────────────────► UCI ──► Search
                                                │  for each candidate:
                                                │    legal moves → makeMove
-                                               │    → eval / recurse → unmakeMove
+                                               │    → eval / recurse → undoMove
 GUI ◄──"bestmove e2e4"──────────────── UCI ◄───┘
 ```
 
@@ -104,12 +109,13 @@ Settled:
 - **Board edges in move generation:** moves are generated as `(file, rank)` offsets, and every step is bounds-checked on file and rank before it is turned into a square index, so nothing wraps around the board (a knight on h1 cannot land on the a-file).
 - **Move generator interface:** a stateless `static std::vector<Move> MoveGenerator::generatePseudoLegalMoves(const Position&)`, with per-piece helpers taking `(position, fromSquare, moves&)`.
 - **"No en passant square" value:** the sentinel `NO_SQUARE` (index `64`).
-- **Castling rights:** one `uint8_t` bitmask using the `CastlingRights` flags (K = 1, Q = 2, k = 4, q = 8), combined with bitwise OR.
+- **Castling rights:** one `uint8_t` bitmask using the `CastlingRights` flags (K = 1, Q = 2, k = 4, q = 8), combined with bitwise OR. `makeMove` clears the matching rights whenever a move starts or ends on a king or rook home square, which also covers a rook captured in its corner.
 - **FEN errors:** `fen()` returns `bool` and parses into temporaries first, committing to the `Position` only when the whole string is valid.
+- **Undo information:** `makeMove` returns a small `UndoInfo` struct (captured piece, old castling rights, en passant square and halfmove clock), and the caller passes it back to `undoMove`. Side to move and fullmove number are not stored, because they can be worked out backwards.
+- **En passant square:** set after every double pawn push, even if no enemy pawn can capture there.
 
 Still to settle, before the layer that depends on them is written:
 
-- **Undo information** (before make/unmake): what `unmakeMove` needs to restore, stored in a small `UndoInfo` struct or on a stack inside `Position`.
 - **Bitboards** (after perft passes): a possible later optimisation; the mailbox board is kept until correctness is verified.
 - **Deep RL** (after search works): a neural network could replace or complement the hand-written `eval` module, and its move suggestions could guide the search. Because `eval` sits behind a clear interface and the engine already has legal move generation and make/unmake, a self-play training loop can reuse those layers. Keeping move generation fast matters here, since self-play needs millions of positions.
 
@@ -117,6 +123,8 @@ Still to settle, before the layer that depends on them is written:
 
 - **Test runner** (`tests/`, working now): built as its own `tests` executable. Each move generator test builds a small position, generates moves and compares them with the expected list, printing missing and extra moves on failure. Every test runs in its own child process with a 2-second limit, so a crash or endless loop is reported as `CRASH` / `HANG` without stopping the others. This uses `fork`, so it runs on Linux and macOS only.
 - **FEN tests** (`tests/fenTests.cpp`, working now): valid positions are checked square by square and field by field against an independent reference decoder in the test file; invalid FENs must return `false` and leave the position unchanged.
+- **`makeMove` tests** (`tests/makeMoveTests.cpp`, working now): nearly every test plays one move and compares the result, field by field, with the expected FEN, and checks the returned `UndoInfo`. One more plays a short opening.
+- **`undoMove` tests** (`tests/undoMoveTests.cpp`, written): after making and undoing a move, every field must be the same as before. Covers single moves, whole lines, and every generated move 2–3 moves deep.
 - **Perft** as the main correctness check for move generation. Reference values from the starting position: depth 1 = 20, depth 2 = 400, depth 3 = 8,902, depth 4 = 197,281. Further reference positions ("Kiwipete" and others) cover castling, en passant and promotion.
 
 ## Project structure
@@ -139,12 +147,15 @@ Still to settle, before the layer that depends on them is written:
 │   └── movegen/
 │       └── move_generator.cpp
 ├── tests/
-│   ├── testMain.cpp      # test runner entry point
-│   ├── test_helpers.hpp  # shared helpers, isolated test execution (fork + timeout)
-│   ├── basicTests.cpp    # move generator tests
-│   └── fenTests.cpp      # FEN tests
+│   ├── testMain.cpp          # test runner entry point
+│   ├── test_helpers.hpp      # shared helpers, isolated test execution (fork + timeout)
+│   ├── basicTests.cpp        # move generator tests
+│   ├── fenTests.cpp          # FEN tests
+│   ├── specialMoveTests.cpp  # castling and en passant generation tests
+│   ├── makeMoveTests.cpp     # makeMove tests
+│   └── undoMoveTests.cpp     # undoMove tests
 ├── CMakeLists.txt
-└── main.cpp              # engine entry point (empty for now; UCI later)
+└── main.cpp                  # engine entry point (empty for now; UCI later)
 ```
 
 ## Build
