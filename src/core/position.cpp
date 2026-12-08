@@ -363,7 +363,7 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
         this->board.placePiece(piece, move.to); // capture the piece
         this->board.removePiece(besidePawn); // also remove the pawn beside it
         break;
-        case MoveFlags::PROMOTION:
+    case MoveFlags::PROMOTION:
         Piece promotion;
         promotion.color = this->sideToMove;
         promotion.type = move.promotion;
@@ -420,18 +420,29 @@ void Position::undoMove(Move move, UndoInfo undoInfo) {
     this->board.removePiece(move.to); // removing it from the to position
     Piece capturedPiece = undoInfo.piece;
     MoveFlags moveFlag = move.moveFlags;
+    SquareIndex besidePawn;
+    if (move.moveFlags == MoveFlags::EN_PASSANT) { // if en passant
+        if (this->sideToMove == Color::WHITE) {
+            besidePawn.square = move.to.square - 8;
+        } else {
+            besidePawn.square = move.to.square + 8;
+        }
+        capturedPiece = this->board.retrievePiece(besidePawn); // the pawn on the side of it
+    }
     switch (moveFlag)
     {
     case MoveFlags::PROMOTION:
         Piece pawn;
         pawn.color = this->sideToMove;
         pawn.type = PieceType::PAWN;
+        this->board.placePiece(capturedPiece, move.to); // placing the captured piece back to the destination
         this->placePiece(pawn, move.from); // placing the pawn back to the from square
         break;
     case MoveFlags::CASTLE:
-        
         break;
     case MoveFlags::EN_PASSANT:
+        this->board.placePiece(piece, move.from); // placing the main piece on it's previous position
+        this->board.placePiece(undoInfo.piece, besidePawn);
         break;
     default: // normal move    
         this->board.placePiece(capturedPiece, move.to); // placing the captured piece back to the destination
