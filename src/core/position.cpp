@@ -407,27 +407,21 @@ void Position::undoMove(Move move, UndoInfo undoInfo) {
     this->enPassantSquare = undoInfo.enPassantSquare;
     this->halfMoveCount = undoInfo.halfMoveCount;
 
-    // for undoMove
-    // struct UndoInfo {
-        //     Piece piece;
-        //     uint8_t castlingRights;
-        //     SquareIndex enPassantSquare;
-        //     uint8_t halfMoveCount;
-        
-        // };
     // put the board back
     Piece piece = this->board.retrievePiece(move.to);
     this->board.removePiece(move.to); // removing it from the to position
     Piece capturedPiece = undoInfo.piece;
     MoveFlags moveFlag = move.moveFlags;
     SquareIndex besidePawn;
+    SquareIndex rookIndexFrom;
+    SquareIndex rookIndexTo;
+    uint8_t square = move.to.square;
     if (move.moveFlags == MoveFlags::EN_PASSANT) { // if en passant
         if (this->sideToMove == Color::WHITE) {
             besidePawn.square = move.to.square - 8;
         } else {
             besidePawn.square = move.to.square + 8;
         }
-        capturedPiece = this->board.retrievePiece(besidePawn); // the pawn on the side of it
     }
     switch (moveFlag)
     {
@@ -439,6 +433,29 @@ void Position::undoMove(Move move, UndoInfo undoInfo) {
         this->placePiece(pawn, move.from); // placing the pawn back to the from square
         break;
     case MoveFlags::CASTLE:
+        this->board.placePiece(piece, move.from); // placing the main piece on it's previous position
+        switch (square)
+        {
+        case 6: // right white rook
+            rookIndexFrom.square = square + 1; // rook from
+            rookIndexTo.square = square - 1; // rook destination
+            break;
+        case 2: // left white rook
+            rookIndexFrom.square = square - 2; // rook from
+            rookIndexTo.square = square + 1; // rook destination
+            break;
+        case 62: // right black rook
+            rookIndexFrom.square = square + 1; // rook from
+            rookIndexTo.square = square - 1; // rook destination
+            break;
+        case 58: // left black rook
+            rookIndexFrom.square = square - 2; // rook from
+            rookIndexTo.square = square + 1; // rook destination
+            break;
+        default:
+            break;
+        }
+        this->board.movePiece(rookIndexTo, rookIndexFrom); // move the rook 
         break;
     case MoveFlags::EN_PASSANT:
         this->board.placePiece(piece, move.from); // placing the main piece on it's previous position
@@ -449,5 +466,4 @@ void Position::undoMove(Move move, UndoInfo undoInfo) {
         this->board.placePiece(piece, move.from); // placing the main piece on it's previous position
         break;
     }
-    return;
 }
