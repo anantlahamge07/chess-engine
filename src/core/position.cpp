@@ -511,7 +511,11 @@ bool Position::checkThreat(SquareIndex square, PieceType pieceType, Color color)
     switch (pieceType)
     {
     case PieceType::PAWN:
-        
+        if (color == Color::BLACK) {
+            threat = this->checkThreatHelper(square, pawnOffsetsWhite, PieceType::PAWN, color, false);
+        } else {
+            threat = this->checkThreatHelper(square, pawnOffsetsBlack, PieceType::PAWN, color, false);
+        }
         break;
     case PieceType::BISHOP:
         threat = this->checkThreatHelper(square, bishopDirections, PieceType::BISHOP, color, true);

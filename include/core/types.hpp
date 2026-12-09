@@ -113,3 +113,10 @@ constexpr const Offset queenDirections[8] = {
     { 0, +1}, { 0, -1}, {+1,  0}, {-1,  0},   // rook
     {+1, +1}, {-1, +1}, {+1, -1}, {-1, -1}    // bishop
 };
+
+constexpr const Offset pawnOffsetsWhite[2] = {
+    {-1, +1}, {+1, +1}
+};
+constexpr const Offset pawnOffsetsBlack[2] = {
+    {-1, -1}, {+1, -1}
+};

@@ -2,6 +2,7 @@
 #include "../../include/core/square.hpp"
 #include "../../include/core/types.hpp"
 
+
 std::vector<Move> MoveGenerator::generatePseudoLegalMoves(const Position &position) {
     const Board& board = position.getBoard();
     std::vector<Move> moves;
@@ -78,7 +79,7 @@ void MoveGenerator::generateMovesHelper(const Position& position, SquareIndex fr
                 break;
             }
             if (!sliding) {
-                break;
+                break;;
             }
         }
     
