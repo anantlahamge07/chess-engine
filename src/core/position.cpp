@@ -477,18 +477,23 @@ bool Position::checkThreatHelper(SquareIndex square, std::span<const Offset> off
         
         uint8_t file = square.square % 8;
         uint8_t rank = getRank(square);
+        int newFile = file;
+        int newRank = rank;
         while (true)
         {
-            int newFile = file += offset.file;
-            int newRank = rank += offset.rank;
+            newFile += offset.file;
+            newRank += offset.rank;
             bool inBound = (newFile >= 0 && newFile <= 7) && (newRank >= 1 && newRank <= 8);
             if (!inBound) {
-                continue;
+                break;
             }
             SquareIndex target = getSquareIndex(files[newFile], newRank); // enemy's predicted position
             Piece piece = this->board.retrievePiece(target);
-            if (piece.type == type && piece.color == color) { // found a enemy's piece of the same type
-                return true;
+            if (this->board.is_occupied(target)) {
+                if (piece.type == type && piece.color == color) { // found a enemy's piece of the same type
+                    return true;
+                }
+                break; // stopping sliding in this direction
             }
             if (!sliding) {
                 break;
@@ -506,6 +511,7 @@ bool Position::checkThreat(SquareIndex square, PieceType pieceType, Color color)
     switch (pieceType)
     {
     case PieceType::PAWN:
+        
         break;
     case PieceType::BISHOP:
         threat = this->checkThreatHelper(square, bishopDirections, PieceType::BISHOP, color, true);
