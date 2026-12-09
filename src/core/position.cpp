@@ -552,7 +552,5 @@ bool Position::isSquareAttacked(SquareIndex square, Color color) const {
     if (underThreat) return true;
     underThreat = checkThreat(square, PieceType::ROOK, color);
     if (underThreat) return true;
-    underThreat = checkThreat(square, PieceType::NONE, color);
-    if (underThreat) return true;
     return underThreat;
 }
