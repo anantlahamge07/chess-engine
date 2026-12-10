@@ -1,7 +1,5 @@
-// ============================================================================
 //  Test runner: runs all test groups and prints a summary.
 //  Build and run:  cmake --build build && ./build/tests
-// ============================================================================
 
 #include "test_helpers.hpp"
 

@@ -1,10 +1,8 @@
 #pragma once
-// ============================================================================
 //  Shared test helpers: square/move conversion, building positions, and
 //  runIsolated(), which runs every test in its own child process with a
 //  2-second limit (Linux/macOS only, uses fork). A test that hangs is
 //  reported as HANG, one that crashes as CRASH, and all other tests still run.
-// ============================================================================
 
 #include <algorithm>
 #include <initializer_list>
@@ -20,9 +18,7 @@
 #include "core/position.hpp"
 #include "movegen/move_generator.hpp"
 
-// ---------------------------------------------------------------------------
 //  Helpers
-// ---------------------------------------------------------------------------
 
 // "e4" -> SquareIndex (a1 = 0, h8 = 63)
 inline SquareIndex sq(const std::string& name) {

@@ -1,4 +1,3 @@
-// ============================================================================
 //  makeMove tests
 //
 //  Every test loads a FEN, plays ONE move, and compares the result with the
@@ -12,7 +11,6 @@
 //
 //  Convention: the en passant square is set after EVERY double pawn push,
 //  even if no enemy pawn could capture there.
-// ============================================================================
 
 #include "test_helpers.hpp"
 

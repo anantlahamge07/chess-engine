@@ -1,4 +1,3 @@
-// ============================================================================
 //  Legal move tests  (MoveGenerator::pseudoSafeMoves)
 //
 //  pseudoSafeMoves(position) must return exactly the legal moves: the
@@ -22,7 +21,6 @@
 //
 //  These tests use fen(), makeMove, undoMove and isSquareAttacked, so their
 //  tests have to pass first.
-// ============================================================================
 
 #include "test_helpers.hpp"
 

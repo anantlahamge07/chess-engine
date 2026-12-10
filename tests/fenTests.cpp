@@ -1,4 +1,3 @@
-// ============================================================================
 //  FEN tests
 //
 //  Tests Position::fen(const std::string&), which should:
@@ -7,7 +6,6 @@
 //
 //  The castling tests need  uint8_t getCastlingRights() const;
 //  (reported as [SKIP] until it exists).
-// ============================================================================
 
 #include "test_helpers.hpp"
 

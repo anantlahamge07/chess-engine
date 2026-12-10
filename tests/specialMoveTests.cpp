@@ -1,4 +1,3 @@
-// ============================================================================
 //  Special move tests: castling and en passant
 //
 //  Positions are loaded with Position::fen(). Most checks use the "onlyFrom"
@@ -7,7 +6,6 @@
 //
 //  Castling here is pseudo-legal: only rights + empty squares are checked.
 //  "Not out of / through / into check" comes with the legal move filter.
-// ============================================================================
 
 #include "test_helpers.hpp"
 
@@ -20,9 +18,7 @@ Position fromFen(const std::string& fen) {
     return position;
 }
 
-// ---------------------------------------------------------------------------
 //  Castling
-// ---------------------------------------------------------------------------
 
 void testCastling() {
     // King e1 with both rooks; normal king moves: d1, d2, e2, f2, f1
@@ -93,9 +89,7 @@ void testCastling() {
               fromFen("r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1"), "e8c8", MoveFlags::CASTLE);
 }
 
-// ---------------------------------------------------------------------------
 //  En passant
-// ---------------------------------------------------------------------------
 
 void testEnPassant() {
     // After 1. e4 ... 2. e5 d5: white pawn e5 can take d6 en passant

@@ -1,4 +1,3 @@
-// ============================================================================
 //  Perft tests  (perft(Position&, int depth) from include/perft/perft.hpp)
 //
 //  perft counts the positions reached after exactly `depth` moves. The
@@ -16,11 +15,10 @@
 //  small. Deeper runs (start position depth 5 = 4,865,609 and so on) are
 //  better done from main.cpp. A wrong number here: use divide and compare
 //  with Stockfish ("go perft N") to find the move where it goes wrong.
-// ============================================================================
+
 
 #include "test_helpers.hpp"
 #include "perft/perft.hpp"
-
 #include <cstdint>
 
 namespace {

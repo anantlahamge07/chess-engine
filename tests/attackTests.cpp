@@ -1,4 +1,3 @@
-// ============================================================================
 //  isSquareAttacked tests
 //
 //  isSquareAttacked(square, color): could a piece of `color` capture on
@@ -13,7 +12,6 @@
 //  white to move and with black to move.
 //
 //  The expected lists were generated with the python-chess library.
-// ============================================================================
 
 #include "test_helpers.hpp"
 

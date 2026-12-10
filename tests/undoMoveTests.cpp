@@ -1,4 +1,3 @@
-// ============================================================================
 //  undoMove tests
 //
 //  The rule: after makeMove and then undoMove, the position must be identical
@@ -11,7 +10,6 @@
 //    3. every move the generator finds, several moves deep
 //
 //  These tests use makeMove, so the makeMove tests have to pass first.
-// ============================================================================
 
 #include "test_helpers.hpp"
 
