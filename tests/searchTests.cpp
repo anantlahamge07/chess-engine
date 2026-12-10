@@ -6,9 +6,12 @@
 //  evaluation. `distance` is how many half-moves the position is away from
 //  the root; the tests start every search with distance 0.
 //
-//  There is no root function returning the best move yet, so the best-move
-//  tests use a small helper in this file: for every legal move it makes the
-//  move, scores it as -negamax(depth - 1, distance 1), and undoes it.
+//  bestMove(Position&, int depth) returns the best move, or an empty
+//  std::optional when there is none (checkmate, stalemate). The best-move
+//  tests call it and check the move it picks. For the scores of all root
+//  moves (mate scores, the stalemating move, failure messages) the tests use
+//  a small helper in this file: for every legal move it makes the move,
+//  scores it as -negamax(depth - 1, distance 1), and undoes it.
 //
 //  Mate scores: any score above +50,000 counts as "side to move mates",
 //  below -50,000 as "side to move is mated". Stalemate must be exactly 0.
@@ -19,7 +22,9 @@
 //    1. basics: depth 0 = evaluation, position unchanged, same result twice
 //    2. exact scores at small depths, compared with a reference negamax
 //       (python-chess, same material values, positions without mates)
-//    3. best moves: free pieces, a defended pawn, mates, avoiding stalemate
+//    3. best moves (bestMove): free pieces, a defended pawn, mates, avoiding
+//       stalemate, no move when there is none, depth 0 and below, position
+//       unchanged
 //    4. checkmate and stalemate scores, and faster mates scoring higher
 
 #include "test_helpers.hpp"
@@ -199,8 +204,8 @@ void testExactScores() {
 
 //  3. Best moves
 
-// The best-scoring moves must all be in `allowed`, and (if given) the best
-// score must be at least `minimumScore`.
+// bestMove must return one of the moves in `allowed`. If `minimumScore` is
+// given, the best root score (from the helper) must be at least that.
 void checkBestMove(const std::string& name, const std::string& fen, int depth,
                    const std::set<std::string>& allowed,
                    std::optional<long long> minimumScore = std::nullopt) {
@@ -208,20 +213,60 @@ void checkBestMove(const std::string& name, const std::string& fen, int depth,
     runIsolated(fullName, [&]() -> bool {
         Position position;
         if (!load(fullName, position, fen)) return false;
-        auto scores = scoreRootMoves(position, depth);
-        if (scores.empty()) return fail(fullName, "no legal moves in the test position");
-        long long best = scores[0].second;
-        for (const auto& entry : scores) best = std::max(best, entry.second);
+        const std::string before = describe(position);
+
+        std::optional<Move> chosen = negamax::bestMove(position, depth);
+
         std::vector<std::string> problems;
-        for (const auto& [move, score] : scores) {
-            if (score == best && !allowed.count(move)) problems.push_back(move);
+        if (describe(position) != before) problems.push_back("the position was changed by bestMove");
+        if (!chosen.has_value()) {
+            problems.push_back("bestMove returned no move");
+        } else if (!allowed.count(moveToString(*chosen))) {
+            problems.push_back("bestMove chose " + moveToString(*chosen) + ", expected one of:" +
+                               join(std::vector<std::string>(allowed.begin(), allowed.end())));
         }
-        if (problems.empty() && (!minimumScore || best >= *minimumScore)) return pass(fullName);
-        std::string message = "best score " + std::to_string(best);
-        if (minimumScore && best < *minimumScore) message += " (expected at least " + std::to_string(*minimumScore) + ")";
-        if (!problems.empty()) message += ", wrong best move(s): " + join(problems);
-        message += "\n       all moves:" + listScores(scores) + "\n       fen: " + fen;
+        auto scores = scoreRootMoves(position, depth);
+        long long best = -1000000000;
+        for (const auto& entry : scores) best = std::max(best, entry.second);
+        if (minimumScore && best < *minimumScore) {
+            problems.push_back("best score " + std::to_string(best) + ", expected at least "
+                               + std::to_string(*minimumScore));
+        }
+        if (problems.empty()) return pass(fullName);
+        std::string message;
+        for (const std::string& p : problems) message += p + "\n       ";
+        message += "all moves:" + listScores(scores) + "\n       fen: " + fen;
         return fail(fullName, message);
+    });
+}
+
+// bestMove must return an empty optional (no legal moves).
+void checkNoMove(const std::string& name, const std::string& fen, int depth) {
+    std::string fullName = name + ", depth " + std::to_string(depth);
+    runIsolated(fullName, [&]() -> bool {
+        Position position;
+        if (!load(fullName, position, fen)) return false;
+        std::optional<Move> chosen = negamax::bestMove(position, depth);
+        if (!chosen.has_value()) return pass(fullName);
+        return fail(fullName, "expected no move (there are no legal moves), but bestMove returned "
+                              + moveToString(*chosen) + "\n       fen: " + fen);
+    });
+}
+
+// For depth 0 or below there is nothing sensible to search, but bestMove
+// must still finish (no endless recursion) and must not return an illegal
+// move. Whether it returns no move or a shallow best move is up to you.
+void checkBadDepth(const std::string& name, int depth) {
+    std::string fullName = name + " (depth " + std::to_string(depth) + ")";
+    runIsolated(fullName, [&]() -> bool {
+        Position position;
+        if (!load(fullName, position, START)) return false;
+        std::optional<Move> chosen = negamax::bestMove(position, depth);
+        if (!chosen.has_value()) return pass(fullName);
+        for (const Move& move : MoveGenerator::pseudoSafeMoves(position)) {
+            if (moveToString(move) == moveToString(*chosen)) return pass(fullName);
+        }
+        return fail(fullName, "bestMove returned " + moveToString(*chosen) + ", which is not a legal move");
     });
 }
 
@@ -237,6 +282,18 @@ void testBestMoves() {
     checkBestMove("finds mate in 1 with the queen", "7k/8/6K1/8/8/8/8/5Q2 w - - 0 1", 2,
                   { "f1f8" }, MATE_THRESHOLD);
     checkBestMove("finds mate in 2", MATE_IN_2, 4, { "c6c7", "c6b6" }, MATE_THRESHOLD);
+
+    checkBestMove("returns a legal move in the start position", START, 3,
+                  { "a2a3", "a2a4", "b2b3", "b2b4", "c2c3", "c2c4", "d2d3", "d2d4", "e2e3", "e2e4",
+                    "f2f3", "f2f4", "g2g3", "g2g4", "h2h3", "h2h4", "b1a3", "b1c3", "g1f3", "g1h3" });
+
+    checkNoMove("no move when checkmated", MATED, 1);
+    checkNoMove("no move when checkmated", MATED, 3);
+    checkNoMove("no move in stalemate", STALEMATE, 1);
+    checkNoMove("no move in stalemate", STALEMATE, 3);
+
+    checkBadDepth("finishes and returns no illegal move", 0);
+    checkBadDepth("finishes and returns no illegal move", -1);
 
     std::string name = "a stalemating move scores 0 (Qf7 stalemates), depth 2";
     runIsolated(name, [&]() -> bool {

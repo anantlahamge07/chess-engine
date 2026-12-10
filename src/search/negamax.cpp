@@ -8,11 +8,12 @@ namespace negamax {
     std::optional<Move> bestMove(Position& position, int depth) {
 
         std::optional<Move> result;
-        if (depth == 0) return result; // no best move at depth 0
+        if (depth <= 0) return result; // no best move at depth <= 0
         Move bestMove;
         int64_t bestScore = -INF;
         int64_t score = 0;
         std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // generate the safe moves from our move generator
+        if (safeMoves.empty()) return result; // no safe moves present
         for (Move move: safeMoves) {
             std::optional<UndoInfo> undoInfo = position.makeMove(move); // make the move
             if (!undoInfo.has_value()) continue; 
