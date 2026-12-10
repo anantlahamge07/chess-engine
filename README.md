@@ -9,7 +9,7 @@ A chess engine written in **C++**. The project is being developed incrementally,
 
 ## Project status
 
-Move generation is complete and verified: the core layer, FEN loading, pseudo-legal and legal move generation (including castling, en passant and promotion), `makeMove` / `undoMove`, attack detection and perft are done and covered by **313 passing tests**. Perft matches the reference numbers on the starting position and the five standard reference positions. Next come a perft divide, speed improvements, and then evaluation and search.
+**The engine can play chess.** Move generation is complete and verified (perft matches the reference numbers on the starting position and the five standard reference positions), and on top of it there is now a material evaluation and a negamax search that returns the best move, finds mates and avoids stalemate. Everything is covered by **396 passing tests**. Next comes the UCI interface, so the engine can play in chess GUIs and as a bot on Lichess.
 
 ### Implemented
 
@@ -32,6 +32,10 @@ Move generation is complete and verified: the core layer, FEN loading, pseudo-le
 
   Pins, discovered checks, double checks and en passant pins are all handled by this make / check / undo approach. The position is unchanged afterwards.
 - **Perft** — `perft(Position&, int depth)` (in `include/perft/perft.hpp`) counts all legal move sequences of the given depth with make / recurse / undo and returns the number of leaf positions as `uint64_t`.
+- **Evaluation** — `evaluation::eval(const Position&)` scores a position in centipawns from the side to move's point of view: material only, with P = 100, N = 320, B = 330, R = 500, Q = 900 (the king counts 0). Pieces of the side to move are added, the opponent's subtracted.
+- **Search** — in `include/search/negamax.hpp`, namespace `negamax`:
+  - `negamax(Position&, int depth, int distance)` returns the score for the side to move, looking `depth` half-moves ahead (my score = minus the opponent's best score after my move). At depth 0 it returns the evaluation. With no legal moves it returns `-(MATE - distance)` for checkmate and `0` for stalemate, so faster mates score higher (`MATE` = 100,000, `INF` = 1,000,000).
+  - `bestMove(Position&, int depth)` runs the search over the root moves and returns the best one as `std::optional<Move>`, empty when there is no legal move or the depth is below 1.
 - **Tests** — a separate `tests` executable covering:
   - 31 move generator tests (starting position, every piece type, edge and corner wrap checks, blocking, captures, promotions, side to move);
   - 42 FEN tests (board placement, game state, all castling combinations, 17 invalid FENs that must be rejected, "unchanged after a rejected FEN", and full-position checks on six reference positions including Kiwipete);
@@ -40,22 +44,29 @@ Move generation is complete and verified: the core layer, FEN loading, pseudo-le
   - 29 `undoMove` tests (single moves, whole lines, and every generated move 2–3 moves deep);
   - 36 `isSquareAttacked` tests (every piece type, edges, blocking, colors, and full positions);
   - 58 legal move tests (pins, checks, double check, king safety, checkmate and stalemate, en passant pins, promotion, castling out of / through / into check, reference positions, and every move several moves deep compared with a simple rule check);
-  - 46 perft tests (depth 0, mate and stalemate, the position being unchanged, the reference positions, and 14 small positions that each test one tricky rule).
+  - 46 perft tests (depth 0, mate and stalemate, the position being unchanged, the reference positions, and 14 small positions that each test one tricky rule);
+  - 32 evaluation tests (symmetric positions are 0, color-flipped mirrors score the same, the side to move flips the sign, and the exact material values);
+  - 51 search tests (depth 0 = evaluation, exact scores compared with a reference negamax, best moves including mates in 1 and 2, mate and stalemate scores, faster mates scoring higher, no move when there is none, and depth 0 or below).
 
 ### Next
 
-1. **Perft divide**: print the perft count for every top-level move, to compare with Stockfish (`go perft N`) and find the move where a count goes wrong.
-2. **Speed**: use perft (nodes per second, starting position depth 5) as the benchmark, then store the king squares in `Position` instead of scanning the board, avoid allocating a new `std::vector` for every position, and count moves directly at depth 1 ("bulk counting").
-3. Fix: `convertChessNotation` accepts invalid squares such as `e33` and throws on `ee`, so `fen()` doesn't reject every invalid en passant square yet.
-4. Cleanup (legal moves and perft): rename `pseudoSafeMoves` to something like `generateLegalMoves`; merge the duplicated white / black branches in `pseudoSafeMoves` and `castlingIllegal`; let `getKingSquares` leave the optional empty when a king is missing; make `generatePseudoLegalMoves` take a `const Position&` again (it doesn't change the position); include `move_generator.hpp` in `perft.cpp` instead of `perft.hpp`; possibly put perft in a `perft::` namespace.
-5. Cleanup (older): remove the sign-compare warning in the FEN parser, the duplicated promotion code and the duplicated rook squares in `makeMove` / `undoMove`; move the offset tables out of `types.hpp`; drop `isValidChar` in favour of `charToPiece`.
-6. Optional: `toFEN()` to write a position back out (useful for debugging and later for UCI output).
+1. **Play loop / UCI**: a terminal loop to play against the engine (read a move like `e2e4`, match it against the legal moves, let the engine reply, detect checkmate and stalemate), then the **UCI** protocol (`uci`, `isready`, `ucinewgame`, `position ... moves ...`, `go ...` → `bestmove`, `quit`) with a simple time rule. Both need a move-to-text and a text-to-move helper.
+2. **Alpha-beta**: same result as negamax, much faster, so the engine can search 2–3 half-moves deeper in the same time.
+3. **Piece-square tables**: a bonus or penalty per piece and square, so the engine develops its pieces, castles and pushes pawns instead of picking the first of many equal moves.
+4. **Draw rules in the search**: repetition and the 50-move rule, before playing real games.
+5. **Perft divide** and **speed** (perft nodes per second as the benchmark): store the king squares in `Position`, avoid allocating a new `std::vector` for every position, bulk counting at depth 1.
+6. Fix: `convertChessNotation` accepts invalid squares such as `e33` and throws on `ee`, so `fen()` doesn't reject every invalid en passant square yet.
+7. Cleanup (search and eval): rename the `negamax` module to something like `search` (it now holds more than negamax); merge the repeated `+value` / `-value` branches in `eval` before adding piece-square tables; rename the local variable `bestMove` inside the function `bestMove`; possibly return the score from `bestMove` too (useful for UCI `info score`).
+8. Cleanup (legal moves and perft): rename `pseudoSafeMoves` to something like `generateLegalMoves`; merge the duplicated white / black branches in `pseudoSafeMoves` and `castlingIllegal`; let `getKingSquares` leave the optional empty when a king is missing; make `generatePseudoLegalMoves` take a `const Position&` again (it doesn't change the position); include `move_generator.hpp` in `perft.cpp` instead of `perft.hpp`; possibly put perft in a `perft::` namespace.
+9. Cleanup (older): remove the sign-compare warning in the FEN parser, the duplicated promotion code and the duplicated rook squares in `makeMove` / `undoMove`; move the offset tables out of `types.hpp`; drop `isValidChar` in favour of `charToPiece`.
+10. Optional: `toFEN()` to write a position back out (useful for debugging and later for UCI output).
 
 ### Planned
 
-1. Evaluation and search.
-2. UCI interface for playing in chess GUIs.
-3. *Later:* explore deep reinforcement learning — a neural-network evaluation trained through self-play.
+1. **Lichess bot**: run the engine through the lichess-bot bridge (needs UCI and a separate BOT account).
+2. **Measuring strength**: automated matches with cutechess-cli against Stockfish at limited strength (`UCI_LimitStrength` / `UCI_Elo`) or weak engines with known ratings, and new versions against old ones, to see how much each change is worth in Elo.
+3. Stronger search: move ordering, iterative deepening with a time limit, quiescence search, transposition table.
+4. *Later:* explore deep reinforcement learning — a neural-network evaluation trained through self-play.
 
 ## Architecture
 
@@ -97,10 +108,10 @@ The engine is planned as a set of layers. Each layer depends only on the layers 
 | **make / unmake** | `makeMove` applies a move to a `Position`; `undoMove` restores it exactly using saved state (captured piece, old castling rights, en passant square, halfmove clock) | position, types | Done |
 | **attacks** | `Position::isSquareAttacked(square, attackingColor)`, needed for check detection and castling legality | board, square | Done |
 | **legal moves** | Filter pseudo-legal moves: make the move, reject it if the own king is attacked, unmake it; reject castling out of or through check | movegen, make/unmake, attacks | Done |
-| **perft** | Count all move sequences to a given depth and compare with known reference numbers to verify move generation | legal moves, fen | Done (divide next) |
-| **eval** | Score a position from the side to move's point of view (material first, then piece-square tables) | position | Planned |
-| **search** | Find the best move: minimax → alpha-beta → move ordering, iterative deepening, transposition table | legal moves, eval | Planned |
-| **uci** | Universal Chess Interface, so the engine can be used in GUIs such as Cute Chess or Arena | search, fen | Planned |
+| **perft** | Count all move sequences to a given depth and compare with known reference numbers to verify move generation | legal moves, fen | Done (divide later) |
+| **eval** | Score a position from the side to move's point of view (material first, then piece-square tables) | position | Material done |
+| **search** | Find the best move: minimax → alpha-beta → move ordering, iterative deepening, transposition table | legal moves, eval | Negamax and `bestMove` done |
+| **uci** | Universal Chess Interface, so the engine can be used in GUIs such as Cute Chess or Arena, and on Lichess through lichess-bot | search, fen | Next |
 
 ### Main flow
 
@@ -121,6 +132,11 @@ Settled:
 - **Move generator interface:** a stateless class with only `static` functions: `generatePseudoLegalMoves(Position&)` and `pseudoSafeMoves(Position&)` (legal moves), with per-piece helpers taking `(position, fromSquare, moves&)`. The legal move function takes a non-const `Position&` because it makes and undoes moves on it, and promises to leave the position exactly as it was.
 - **Legal moves:** filtered by make / check / undo rather than by computing pins and checks up front. This is simple and handles every special case (including the en passant pin) automatically. The king squares are found once per position by scanning the board; for a king move, the square to check is `move.to`. Castling is checked separately before the move is made: the king must not be in check and must not pass over an attacked square (the landing square is covered by the normal check).
 - **Perft:** a free function rather than a class, since it has no state. It returns `uint64_t`, because the counts grow beyond what `int` can hold.
+- **Evaluation and search as free functions in namespaces** (`evaluation::`, `negamax::`): they have no state (yet), so a class would only be a namespace with extra syntax.
+- **Score convention:** every score is in centipawns from the side to move's point of view, which is what negamax needs ("my score = minus your score"). Checkmate and stalemate are detected by the search (no legal moves), not by the evaluation, which never generates moves.
+- **Mate scores:** `-(MATE - distance)` for the side that is mated, with `distance` counted in half-moves from the root, so the winning side prefers the fastest mate and the losing side the slowest. `INF` (1,000,000) is used instead of `INT_MIN`, because negating `INT_MIN` overflows.
+- **No move:** `bestMove` returns `std::optional<Move>`, empty in checkmate, stalemate or for a depth below 1, so a caller can never play a garbage move.
+- **Ties:** `bestMove` keeps the first move with the best score, so with material-only evaluation it often picks the first quiet move in generation order (from the a-file). Piece-square tables will break most of these ties.
 - **"No en passant square" value:** the sentinel `NO_SQUARE` (index `64`).
 - **Castling rights:** one `uint8_t` bitmask using the `CastlingRights` flags (K = 1, Q = 2, k = 4, q = 8), combined with bitwise OR. `makeMove` clears the matching rights whenever a move starts or ends on a king or rook home square, which also covers a rook captured in its corner.
 - **FEN errors:** `fen()` returns `bool` and parses into temporaries first, committing to the `Position` only when the whole string is valid.
@@ -132,6 +148,7 @@ Still to settle, before the layer that depends on them is written:
 
 - **King squares:** keep scanning the board for now, or store both king squares in `Position` and update them in `makeMove`, `undoMove`, `fen()`, `reset()`, `clearBoard()` and `placePiece()`. Decided when working on speed.
 - **Bitboards:** a possible later optimisation, now that perft passes; perft will show whether they are worth it.
+- **Time management** (with UCI): how much of the remaining clock to spend per move; a simple start is about 1/30 of the remaining time.
 - **Deep RL** (after search works): a neural network could replace or complement the hand-written `eval` module, and its move suggestions could guide the search. Because `eval` sits behind a clear interface and the engine already has legal move generation and make/unmake, a self-play training loop can reuse those layers. Keeping move generation fast matters here, since self-play needs millions of positions.
 
 ### Testing strategy
@@ -143,6 +160,9 @@ Still to settle, before the layer that depends on them is written:
 - **`isSquareAttacked` tests** (`tests/attackTests.cpp`, working now): each test checks all 64 squares against the full list of attacked squares, with either side to move, and prints missing and extra squares. The expected lists were generated with python-chess.
 - **Legal move tests** (`tests/legalMoveTests.cpp`, working now): fixed positions are compared with the full list of legal moves (generated with python-chess), and every test checks that the position is unchanged afterwards. A second group plays every legal move several moves deep and compares the result at every position with a slow, simple rule check built on `makeMove`, `undoMove` and `isSquareAttacked`.
 - **Perft tests** (`tests/perftTests.cpp`, working now): the main correctness check for move generation. The counts are compared with the reference values (starting position: 20, 400, 8,902, 197,281; Kiwipete and positions 3–6) and with python-chess for 14 small positions that each test one rule. Depths are kept small to fit the 2-second limit; deeper runs (starting position depth 5 = 4,865,609) are done from `main.cpp`.
+- **Evaluation tests** (`tests/evalTests.cpp`, working now): rules that hold for any evaluation (symmetric positions are 0, a color-flipped mirror scores the same, swapping the side to move flips the sign) and the exact material values. When piece-square tables come in, only the material group needs new numbers.
+- **Search tests** (`tests/searchTests.cpp`, working now): exact negamax scores at small depths compared with a reference negamax in python-chess (same values, positions without mates), best moves from `bestMove` (free pieces, a defended pawn, mates in 1 and 2), mate and stalemate scores, and the edge cases (no legal moves, depth 0 and below). A mate in 1 needs depth 2, because positions at depth 0 are only evaluated.
+- **Strength** (later): measured in games, not unit tests — automated matches against engines of known strength, and new versions against old ones.
 
 ## Project structure
 
@@ -154,19 +174,27 @@ Still to settle, before the layer that depends on them is written:
 │   │   ├── position.hpp
 │   │   ├── square.hpp
 │   │   └── types.hpp
+│   ├── eval/
+│   │   └── evaluate.hpp
 │   ├── movegen/
 │   │   └── move_generator.hpp
-│   └── perft/
-│       └── perft.hpp
+│   ├── perft/
+│   │   └── perft.hpp
+│   └── search/
+│       └── negamax.hpp
 ├── src/
 │   ├── core/
 │   │   ├── board.cpp
 │   │   ├── position.cpp
 │   │   └── square.cpp
+│   ├── eval/
+│   │   └── evaluate.cpp
 │   ├── movegen/
 │   │   └── move_generator.cpp
-│   └── perft/
-│       └── perft.cpp
+│   ├── perft/
+│   │   └── perft.cpp
+│   └── search/
+│       └── negamax.cpp
 ├── tests/
 │   ├── testMain.cpp          # test runner entry point
 │   ├── test_helpers.hpp      # shared helpers, isolated test execution (fork + timeout)
@@ -177,14 +205,16 @@ Still to settle, before the layer that depends on them is written:
 │   ├── undoMoveTests.cpp     # undoMove tests
 │   ├── attackTests.cpp       # isSquareAttacked tests
 │   ├── legalMoveTests.cpp    # legal move tests
-│   └── perftTests.cpp        # perft tests
+│   ├── perftTests.cpp        # perft tests
+│   ├── evalTests.cpp         # evaluation tests
+│   └── searchTests.cpp       # search (negamax, bestMove) tests
 ├── CMakeLists.txt
-└── main.cpp                  # engine entry point (empty for now; UCI later)
+└── main.cpp                  # engine entry point (play loop / UCI next)
 ```
 
 ## Build
 
-The project needs **C++20** (it uses `std::span` and designated initializers).
+The project needs **C++20** (it uses `std::span` and designated initializers). The full test suite takes a few seconds; most of it is perft.
 
 With CMake:
 
@@ -192,13 +222,13 @@ With CMake:
 cmake -S . -B build
 cmake --build build
 ./build/tests      # run the test suite
-./build/chess      # engine entry point (does nothing yet)
+./build/chess      # engine entry point (play loop / UCI next)
 ```
 
 Or the tests directly with g++:
 
 ```bash
-g++ -std=c++20 -Wall -Wextra -Iinclude tests/*.cpp src/core/*.cpp src/movegen/*.cpp src/perft/*.cpp -o tests
+g++ -std=c++20 -Wall -Wextra -Iinclude tests/*.cpp src/*/*.cpp -o tests
 ./tests
 ```
 
