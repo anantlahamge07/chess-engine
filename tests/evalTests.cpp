@@ -1,4 +1,3 @@
-// ============================================================================
 //  Evaluation tests  (evaluation::eval(const Position&) from include/eval/evaluate.hpp)
 //
 //  eval returns a score in centipawns from the point of view of the side to
@@ -17,7 +16,6 @@
 //  Note: "flipping only the side to move negates the score" holds as long
 //  as there is no bonus for having the move (a "tempo" bonus). If you add
 //  one later, remove that test.
-// ============================================================================
 
 #include "test_helpers.hpp"
 #include "eval/evaluate.hpp"
@@ -131,9 +129,7 @@ const std::vector<std::string> POSITIONS = {
     "8/3P4/8/8/8/8/5p2/K6k b - - 0 1",
 };
 
-// ---------------------------------------------------------------------------
 //  1. Rules that hold for any evaluation
-// ---------------------------------------------------------------------------
 
 void testSymmetry() {
     checkScore("start position is 0 (white to move)", START, 0);
@@ -158,9 +154,7 @@ void testSymmetry() {
                "rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR w - d6 37 60", 0);
 }
 
-// ---------------------------------------------------------------------------
 //  2. Material values
-// ---------------------------------------------------------------------------
 
 void testMaterial() {
     // One extra piece for White, White to move: exactly the piece's value.

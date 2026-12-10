@@ -1,4 +1,3 @@
-// ============================================================================
 //  Search tests  (negamax::negamax(Position&, int depth, int distance) from
 //  include/search/negamax.hpp)
 //
@@ -22,7 +21,6 @@
 //       (python-chess, same material values, positions without mates)
 //    3. best moves: free pieces, a defended pawn, mates, avoiding stalemate
 //    4. checkmate and stalemate scores, and faster mates scoring higher
-// ============================================================================
 
 #include "test_helpers.hpp"
 #include "search/negamax.hpp"
@@ -107,9 +105,7 @@ std::string listScores(const std::vector<std::pair<std::string, long long>>& sco
     return result;
 }
 
-// ---------------------------------------------------------------------------
 //  1. Basics
-// ---------------------------------------------------------------------------
 
 void checkDepthZero(const std::string& name, const std::string& fen) {
     runIsolated(name, [&]() -> bool {
@@ -155,9 +151,7 @@ void testBasics() {
     });
 }
 
-// ---------------------------------------------------------------------------
 //  2. Exact scores
-// ---------------------------------------------------------------------------
 
 void checkScore(const std::string& name, const std::string& fen, int depth, long long expected) {
     std::string fullName = name + ", depth " + std::to_string(depth);
@@ -203,9 +197,7 @@ void testExactScores() {
     checkScore("king takes a knight", kingTakesKnight, 3, 500);
 }
 
-// ---------------------------------------------------------------------------
 //  3. Best moves
-// ---------------------------------------------------------------------------
 
 // The best-scoring moves must all be in `allowed`, and (if given) the best
 // score must be at least `minimumScore`.
@@ -259,9 +251,7 @@ void testBestMoves() {
     });
 }
 
-// ---------------------------------------------------------------------------
 //  4. Checkmate and stalemate
-// ---------------------------------------------------------------------------
 
 void checkMated(const std::string& name, const std::string& fen, int depth) {
     std::string fullName = name + ", depth " + std::to_string(depth);
