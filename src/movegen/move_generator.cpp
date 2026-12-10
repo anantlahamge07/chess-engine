@@ -3,7 +3,7 @@
 #include "../../include/core/types.hpp"
 
 
-std::vector<Move> MoveGenerator::generatePseudoLegalMoves(const Position &position) {
+std::vector<Move> MoveGenerator::generatePseudoLegalMoves(Position &position) {
     const Board& board = position.getBoard();
     std::vector<Move> moves;
     for (uint8_t i = 0; i < 64; i++)
@@ -44,6 +44,9 @@ std::vector<Move> MoveGenerator::generatePseudoLegalMoves(const Position &positi
     return moves;
 }
 
+static std::vector<Move> pseudoSafeMoves(Position& position) {
+    std::vector<Move> generatedPseudoMoves = MoveGenerator::generatePseudoLegalMoves(position);
+}
 bool MoveGenerator::isFriendlyPiece(const Position &position, SquareIndex squareIndex) {
     return position.getBoard().retrievePiece(squareIndex).color == position.getSideToMove();
 }

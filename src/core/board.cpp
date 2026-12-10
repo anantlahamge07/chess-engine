@@ -4,6 +4,30 @@
 #include <cctype>
 
 
+std::vector<std::optional<SquareIndex>> Board::getKingSquares() const {
+    std::vector<std::optional<SquareIndex>> indices;
+    std::optional<SquareIndex> king1;
+    std::optional<SquareIndex> king2;
+    bool firstFound = false;
+    for (size_t i = 0; i < 63; i++)
+    {
+        Piece piece = this->board[i];
+        if (piece.type == PieceType::KING) { // king found
+            if (firstFound) {
+                king2.value().square = i;
+                break; // stop after finding both of the kings
+            } else {
+                king1.value().square = i;
+                firstFound = true;
+            }
+        }
+    }
+    indices.push_back(king1);
+    indices.push_back(king2);
+    return indices;
+
+    
+}
 void Board::placePiece(Piece piece, SquareIndex squareIndex) {
     this->board[squareIndex.square] = piece;
 }

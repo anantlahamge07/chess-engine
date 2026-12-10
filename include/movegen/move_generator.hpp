@@ -11,7 +11,10 @@ class MoveGenerator {
     public:
     
         MoveGenerator() = default;
-        static std::vector<Move> generatePseudoLegalMoves(const Position &position);
+        static std::vector<Move> generatePseudoLegalMoves(Position &position);
+        
+        // find the king, then keep only the pseudo-legal moves that don't leave the own king in check
+        static std::vector<Move> pseudoSafeMoves(Position& position);
     
     private:
 
