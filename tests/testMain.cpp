@@ -12,6 +12,7 @@ void runAttackTests();
 void runLegalMoveTests();
 void runPerftTests();
 void runEvalTests();
+void runSearchTests();
 
 int main() {
     std::cout << "--- move generator ---\n";
@@ -32,6 +33,8 @@ int main() {
     runPerftTests();
     std::cout << "\n--- evaluation ---\n";
     runEvalTests();
+    std::cout << "\n--- search (negamax) ---\n";
+    runSearchTests();
 
     std::cout << "\n" << passed << " passed, " << failed << " failed\n";
     return failed == 0 ? 0 : 1;

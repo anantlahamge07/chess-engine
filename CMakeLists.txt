@@ -12,6 +12,7 @@ add_library(engine
     src/movegen/move_generator.cpp
     src/perft/perft.cpp
     src/eval/evaluate.cpp
+    src/search/negamax.cpp
 )
 target_include_directories(engine PUBLIC include)
 target_compile_options(engine PRIVATE -Wall -Wextra)
@@ -30,5 +31,6 @@ add_executable(tests
     tests/legalMoveTests.cpp
     tests/perftTests.cpp
     tests/evalTests.cpp
+    tests/searchTests.cpp
 )
 target_link_libraries(tests PRIVATE engine)

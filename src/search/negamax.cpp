@@ -11,6 +11,25 @@ namespace negamax {
         int64_t bestScore = -INF;
         int64_t score = 0;
         std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // get the safe moves form the current position
+
+        // Note: two cases, where there are no legal moves
+        // 1. when the king is in check, and has no place to move
+        // 2. stalemate
+        if (safeMoves.empty()) {
+            std::vector<std::optional<SquareIndex>> kingSquares = position.getBoard().getKingSquares(); // get the squares of the king
+            Color sideToMove = position.getSideToMove();
+            Color enemyColor = position.getSideToMove() == Color::WHITE ? Color::BLACK : Color::WHITE;
+            for (std::optional<SquareIndex> square: kingSquares) {
+                if (!square.has_value()) continue;
+                Piece piece = position.getBoard().retrievePiece(square.value());
+                if (piece.color == sideToMove) { // the side to move's king
+                    if (position.isSquareAttacked(square.value(), enemyColor)) { // side to move has lost
+                        return -INF;
+                    }
+                }
+            }
+            return 0;
+        }
         for (Move move: safeMoves) {
             std::optional<UndoInfo> undoInfo = position.makeMove(move); // play the move
             if (!undoInfo.has_value()) continue;
