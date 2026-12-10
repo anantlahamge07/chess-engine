@@ -1,14 +1,15 @@
 // ============================================================================
-//  Search tests  (negamax::negamax(Position&, int depth) from
+//  Search tests  (negamax::negamax(Position&, int depth, int distance) from
 //  include/search/negamax.hpp)
 //
 //  negamax returns the score of the position from the point of view of the
 //  side to move, looking `depth` half-moves ahead. At depth 0 it returns the
-//  evaluation.
+//  evaluation. `distance` is how many half-moves the position is away from
+//  the root; the tests start every search with distance 0.
 //
 //  There is no root function returning the best move yet, so the best-move
 //  tests use a small helper in this file: for every legal move it makes the
-//  move, scores it as -negamax(depth - 1), and undoes it.
+//  move, scores it as -negamax(depth - 1, distance 1), and undoes it.
 //
 //  Mate scores: any score above +50,000 counts as "side to move mates",
 //  below -50,000 as "side to move is mated". Stalemate must be exactly 0.
@@ -60,8 +61,8 @@ bool load(const std::string& name, Position& position, const std::string& fen) {
     return fail(name, "fen() rejected the test position: " + fen);
 }
 
-long long search(Position& position, int depth) {
-    return static_cast<long long>(negamax::negamax(position, depth));
+long long search(Position& position, int depth, int distance = 0) {
+    return static_cast<long long>(negamax::negamax(position, depth, distance));
 }
 
 std::string describe(const Position& position) {
@@ -80,13 +81,14 @@ std::string describe(const Position& position) {
     return result;
 }
 
-// Every legal move with its score: -negamax(position after the move, depth - 1).
+// Every legal move with its score: -negamax(position after the move, depth - 1),
+// one half-move away from the root.
 std::vector<std::pair<std::string, long long>> scoreRootMoves(Position& position, int depth) {
     std::vector<std::pair<std::string, long long>> result;
     for (const Move& move : MoveGenerator::pseudoSafeMoves(position)) {
         std::optional<UndoInfo> undo = position.makeMove(move);
         if (!undo.has_value()) continue;
-        long long score = -search(position, depth - 1);
+        long long score = -search(position, depth - 1, 1);
         position.undoMove(move, *undo);
         result.emplace_back(moveToString(move), score);
     }
