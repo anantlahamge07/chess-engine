@@ -2,7 +2,9 @@
 #include "types.hpp"
 #include <array>
 #include <vector> // for std::vector<>
+#include <optional> // for std::optional
 #include <iostream>
+
 
 
 class Board {

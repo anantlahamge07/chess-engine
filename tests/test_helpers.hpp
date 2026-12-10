@@ -124,7 +124,8 @@ inline void check(const std::string& name, const Position& position,
            std::vector<std::string> expected, const std::string& onlyFrom = "") {
   runIsolated(name, [&]() -> bool {
 
-    std::vector<Move> moves = MoveGenerator::generatePseudoLegalMoves(position);
+    Position copy = position;  // works whether the generator takes a const or non-const Position&
+    std::vector<Move> moves = MoveGenerator::generatePseudoLegalMoves(copy);
 
     std::vector<std::string> actual;
     for (const Move& m : moves) {
@@ -163,7 +164,8 @@ inline void check(const std::string& name, const Position& position,
 inline void checkFlag(const std::string& name, const Position& position,
                const std::string& moveString, MoveFlags expectedFlag) {
   runIsolated(name, [&]() -> bool {
-    for (const Move& m : MoveGenerator::generatePseudoLegalMoves(position)) {
+    Position copy = position;  // works whether the generator takes a const or non-const Position&
+    for (const Move& m : MoveGenerator::generatePseudoLegalMoves(copy)) {
         if (moveToString(m) == moveString) {
             if (m.moveFlags == expectedFlag) {
                 std::cout << "[PASS] " << name << "\n";

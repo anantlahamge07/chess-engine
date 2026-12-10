@@ -30,7 +30,8 @@ Move toMove(const std::string& text, MoveFlags flag) {
 std::string pieceOn(const Position& position, SquareIndex square) {
     Piece piece = position.getBoard().retrievePiece(square);
     if (piece.type == PieceType::NONE) return "empty";
-    char letter = position.getBoard().pieceToChar(piece);
+    const char* letters = " PNBRQK";  // indexed by PieceType: NONE, PAWN, ..., KING
+    char letter = letters[static_cast<int>(piece.type)];
     if (piece.color == Color::BLACK) letter = static_cast<char>(letter - 'A' + 'a');
     return std::string(1, letter);
 }
