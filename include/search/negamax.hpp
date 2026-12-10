@@ -4,5 +4,6 @@
 
 namespace negamax {
     constexpr int INF = 1000000;
-    int64_t negamax(Position& position, int depth);
+    constexpr int MATE = 100000;
+    int64_t negamax(Position& position, int depth, int distance);
 }

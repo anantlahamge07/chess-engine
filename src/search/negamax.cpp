@@ -3,7 +3,7 @@
 #include "../../include/eval/evaluate.hpp"
 
 namespace negamax {
-    int64_t negamax(Position& position, int depth) {
+    int64_t negamax(Position& position, int depth, int distance) {
 
         if (depth == 0) {
             return evaluation::eval(position);
@@ -24,7 +24,7 @@ namespace negamax {
                 Piece piece = position.getBoard().retrievePiece(square.value());
                 if (piece.color == sideToMove) { // the side to move's king
                     if (position.isSquareAttacked(square.value(), enemyColor)) { // side to move has lost
-                        return -INF;
+                        return -(MATE - distance);
                     }
                 }
             }
@@ -36,7 +36,7 @@ namespace negamax {
 
             // Note: main idea of negamax:
             // my score = -(my opponent's best score after my move)
-            score = -(negamax(position, depth - 1));
+            score = -(negamax(position, depth - 1, distance + 1));
 
             if (score > bestScore) { 
                 bestScore = score; // update the best score
