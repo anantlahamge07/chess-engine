@@ -1,4 +1,4 @@
-//  Perft tests  (perft(Position&, int depth) from include/perft/perft.hpp)
+//  Perft tests  (perft::perft(Position&, int depth) from include/perft/perft.hpp)
 //
 //  perft counts the positions reached after exactly `depth` moves. The
 //  expected numbers are the well-known reference values (chessprogramming
@@ -46,7 +46,7 @@ void checkPerft(const std::string& name, const std::string& fen, int depth, uint
     runIsolated(fullName, [&]() -> bool {
         Position position;
         if (!position.fen(fen)) return fail(fullName, "fen() rejected the test position: " + fen);
-        uint64_t actual = perft(position, depth);
+        uint64_t actual = perft::perft(position, depth);
         if (actual == expected) return pass(fullName);
         return fail(fullName, "expected " + std::to_string(expected) + ", got " + std::to_string(actual)
                               + "\n       fen: " + fen);
@@ -90,7 +90,7 @@ void testBasics() {
             Position position;
             if (!position.fen(fen)) return fail(name, "fen() rejected the test position");
             std::string before = describe(position);
-            perft(position, 3);
+            perft::perft(position, 3);
             if (describe(position) != before) return fail(name, "the position was changed by perft");
             return pass(name);
         });
@@ -100,8 +100,8 @@ void testBasics() {
     runIsolated(name, [&]() -> bool {
         Position position;
         if (!position.fen(KIWIPETE)) return fail(name, "fen() rejected the test position");
-        uint64_t first = perft(position, 2);
-        uint64_t second = perft(position, 2);
+        uint64_t first = perft::perft(position, 2);
+        uint64_t second = perft::perft(position, 2);
         if (first != second) {
             return fail(name, "first call " + std::to_string(first) + ", second call " + std::to_string(second));
         }

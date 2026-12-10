@@ -3,4 +3,6 @@
 #include "../core/position.hpp"
 #include "../movegen/move_generator.hpp"
 
-uint64_t perft(Position& position, int depth);
+namespace perft {
+    uint64_t perft(Position& position, int depth);
+}

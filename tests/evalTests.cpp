@@ -1,5 +1,5 @@
 // ============================================================================
-//  Evaluation tests  (eval(const Position&) from include/eval/evaluate.hpp)
+//  Evaluation tests  (evaluation::eval(const Position&) from include/eval/evaluate.hpp)
 //
 //  eval returns a score in centipawns from the point of view of the side to
 //  move: positive means good for the side to move.
@@ -85,7 +85,7 @@ void checkScore(const std::string& name, const std::string& fen, int expected) {
     runIsolated(name, [&]() -> bool {
         Position position;
         if (!load(name, position, fen)) return false;
-        int actual = eval(position);
+        int actual = evaluation::eval(position);
         if (actual == expected) return pass(name);
         return fail(name, "expected " + std::to_string(expected) + ", got " + std::to_string(actual)
                           + "\n       fen: " + fen);
@@ -97,8 +97,8 @@ void checkMirror(const std::string& name, const std::string& fen) {
         std::string mirrored = mirrorFen(fen);
         Position original, flipped;
         if (!load(name, original, fen) || !load(name, flipped, mirrored)) return false;
-        int a = eval(original);
-        int b = eval(flipped);
+        int a = evaluation::eval(original);
+        int b = evaluation::eval(flipped);
         if (a == b) return pass(name);
         return fail(name, "original " + std::to_string(a) + ", mirrored " + std::to_string(b)
                           + "\n       fen:      " + fen + "\n       mirrored: " + mirrored);
@@ -110,8 +110,8 @@ void checkSideFlip(const std::string& name, const std::string& whiteFen, const s
     runIsolated(name, [&]() -> bool {
         Position white, black;
         if (!load(name, white, whiteFen) || !load(name, black, blackFen)) return false;
-        int a = eval(white);
-        int b = eval(black);
+        int a = evaluation::eval(white);
+        int b = evaluation::eval(black);
         if (a == -b) return pass(name);
         return fail(name, "white to move " + std::to_string(a) + ", black to move " + std::to_string(b)
                           + " (expected opposite signs)\n       fen: " + whiteFen);
