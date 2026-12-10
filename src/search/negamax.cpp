@@ -3,6 +3,34 @@
 #include "../../include/eval/evaluate.hpp"
 
 namespace negamax {
+
+    // function returning the best move to take according to the best score
+    Move bestMove(Position& position, int depth) {
+
+        Move bestMove;
+        int64_t bestScore = -INF;
+        int64_t score = 0;
+        std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // generate the safe moves from our move generator
+        for (Move move: safeMoves) {
+            std::optional<UndoInfo> undoInfo = position.makeMove(move); // make the move
+            if (!undoInfo.has_value()) continue; 
+
+            // Note: here we take the negative again, because after makeMove the side has already been flipped
+            // so negamax returns the score for the opponent
+            score = -(negamax(position, depth - 1, 1));
+
+            if (score > bestScore) { // update the best score and the best move
+                bestMove = move; 
+                bestScore = score;
+            }
+            position.undoMove(move, undoInfo.value()); // undo the move
+        }
+        return bestMove;
+    }
+    
+
+    // Note: negamax returns the score for the side to move from the given position
+    // distance param showing how deep we went, so that mates in small number of moves can be distinguished from the mates with larger number of moves
     int64_t negamax(Position& position, int depth, int distance) {
 
         if (depth == 0) {
