@@ -45,7 +45,41 @@ std::vector<Move> MoveGenerator::generatePseudoLegalMoves(Position &position) {
 }
 
 static std::vector<Move> pseudoSafeMoves(Position& position) {
-    std::vector<Move> generatedPseudoMoves = MoveGenerator::generatePseudoLegalMoves(position);
+    std::vector<Move> safeMoves;
+    std::vector<Move> generatedPseudoMoves = MoveGenerator::generatePseudoLegalMoves(position); // generate pseudo legal moves
+    std::vector<std::optional<SquareIndex>> kings = position.getBoard().getKingSquares(); // getting the king positions
+
+    SquareIndex blackKing;
+    SquareIndex whiteKing;
+    for (std::optional<SquareIndex> i: kings) {
+        Piece piece = position.getBoard().retrievePiece(i.value());
+        if (piece.color == Color::WHITE) {
+            whiteKing.square = i.value().square; // white king
+        } else {
+            blackKing.square = i.value().square; // black king
+        }
+    }
+    for (Move move: generatedPseudoMoves) {
+        Color sideToMove = position.getSideToMove(); // the side to move
+        UndoInfo undoInfo = position.makeMove(move).value(); // make the move
+        if (sideToMove == Color::BLACK) {
+
+            if (position.isSquareAttacked(blackKing, sideToMove)) { // is the black king under check?
+                position.undoMove(move, undoInfo); // undo the move
+                continue;
+            }
+            safeMoves.push_back(move); // add the safe move
+        } else {
+            if (position.isSquareAttacked(whiteKing, sideToMove)) { // is the white king under check?
+                position.undoMove(move, undoInfo); // undo the move
+                continue;
+            }
+            safeMoves.push_back(move); // add the safe move
+        }
+    }
+    return safeMoves;
+
+
 }
 bool MoveGenerator::isFriendlyPiece(const Position &position, SquareIndex squareIndex) {
     return position.getBoard().retrievePiece(squareIndex).color == position.getSideToMove();

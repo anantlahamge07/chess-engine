@@ -6,7 +6,7 @@
 
 std::vector<std::optional<SquareIndex>> Board::getKingSquares() const {
     std::vector<std::optional<SquareIndex>> indices;
-    std::optional<SquareIndex> king1;
+    std::optional<SquareIndex> king1; 
     std::optional<SquareIndex> king2;
     bool firstFound = false;
     for (size_t i = 0; i < 63; i++)
