@@ -83,9 +83,7 @@ bool report(const std::string& name, const std::vector<std::string>& problems) {
     return false;
 }
 
-// ---------------------------------------------------------------------------
 //  1. One move, made and undone
-// ---------------------------------------------------------------------------
 
 void checkUndo(const std::string& name, const std::string& fen,
                const std::string& text, MoveFlags flag) {
@@ -161,9 +159,7 @@ void testUndoCastling() {
               "r3k2r/8/8/8/8/8/8/R3K2R w Kq - 5 10", "e1g1", MoveFlags::CASTLE);
 }
 
-// ---------------------------------------------------------------------------
 //  2. A line of moves, undone in reverse order
-// ---------------------------------------------------------------------------
 
 void checkLine(const std::string& name, const std::string& fen,
                const std::vector<std::pair<std::string, MoveFlags>>& line) {
@@ -209,9 +205,7 @@ void testUndoLines() {
                 {"c7b8q", MoveFlags::PROMOTION} });
 }
 
-// ---------------------------------------------------------------------------
 //  3. Every generated move, several moves deep
-// ---------------------------------------------------------------------------
 
 // Makes and undoes every move, and stops at the first one that goes wrong.
 // path collects the moves that led there.
