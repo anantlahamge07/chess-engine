@@ -29,4 +29,5 @@ class MoveGenerator {
         static void generateCastlingMoves(const Position& position, SquareIndex from, std::vector<Move>& moves);
         static bool isFriendlyPiece(const Position &postion, SquareIndex squareIndex);
         static bool isSquareEmpty(const Position &position, SquareIndex squareIndex);
+        static bool castlingIllegal(const Position& position, Move move);
 };
