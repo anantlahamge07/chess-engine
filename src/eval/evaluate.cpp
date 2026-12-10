@@ -6,6 +6,7 @@ int eval(const Position& position) {
     for (size_t i = 0; i < 64; i++)
     {
         SquareIndex squareIndex;
+        squareIndex.square = i;
         Piece piece = position.getBoard().retrievePiece(squareIndex);
         PieceType type = piece.type;
         switch (type)
