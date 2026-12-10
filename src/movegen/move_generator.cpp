@@ -61,7 +61,14 @@ std::vector<Move> MoveGenerator::pseudoSafeMoves(Position& position) {
         }
     }
     for (Move move: generatedPseudoMoves) {
-        // if (move.moveFlags == MoveFlags::CASTLE) continue;
+        Piece piece = position.getBoard().retrievePiece(move.from);
+        if (piece.type == PieceType::KING) { // if the king is to be moved
+            if (piece.color == Color::WHITE) {
+                whiteKing = move.to; // white king
+            } else {
+                blackKing = move.to; // black king
+            }
+        }
         Color sideToMove = position.getSideToMove(); // the side to move
         std::optional<UndoInfo> undoInfo = position.makeMove(move);  // make the move
         UndoInfo undoInfoV;
