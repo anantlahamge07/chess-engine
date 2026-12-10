@@ -62,12 +62,11 @@ std::vector<Move> MoveGenerator::pseudoSafeMoves(Position& position) {
     }
     for (Move move: generatedPseudoMoves) {
         Piece piece = position.getBoard().retrievePiece(move.from);
-        if (piece.type == PieceType::KING) { // if the king is to be moved
-            if (piece.color == Color::WHITE) {
-                whiteKing = move.to; // white king
-            } else {
-                blackKing = move.to; // black king
-            }
+        SquareIndex newKingPosition;
+        bool kingMoves = false;
+        if (piece.type == PieceType::KING) { // if the king has to be moved
+            newKingPosition = move.to;
+            kingMoves = true;
         }
         Color sideToMove = position.getSideToMove(); // the side to move
         std::optional<UndoInfo> undoInfo = position.makeMove(move);  // make the move
@@ -76,16 +75,26 @@ std::vector<Move> MoveGenerator::pseudoSafeMoves(Position& position) {
             continue;
         }
         undoInfoV = undoInfo.value();
+        bool isAttacked;
         if (sideToMove == Color::BLACK) {
-
-            if (position.isSquareAttacked(blackKing, position.getSideToMove())) { // is the black king under check?
+            if (kingMoves) {
+                isAttacked = position.isSquareAttacked(newKingPosition, position.getSideToMove());
+            } else {
+                isAttacked = position.isSquareAttacked(blackKing, position.getSideToMove());
+            }
+            if (isAttacked) { // is the black king under check?
                 position.undoMove(move, undoInfoV); // undo the move
                 continue;
             }
             position.undoMove(move, undoInfoV); // undo the move
             safeMoves.push_back(move); // add the safe move
         } else {
-            if (position.isSquareAttacked(whiteKing, position.getSideToMove())) { // is the white king under check?
+            if (kingMoves) {
+                isAttacked = position.isSquareAttacked(newKingPosition, position.getSideToMove());
+            } else {
+                isAttacked = position.isSquareAttacked(whiteKing, position.getSideToMove());
+            }
+            if (isAttacked) { // is the white king under check?
                 position.undoMove(move, undoInfoV); // undo the move
                 continue;
             }
