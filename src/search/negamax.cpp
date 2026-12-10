@@ -5,8 +5,10 @@
 namespace negamax {
 
     // function returning the best move to take according to the best score
-    Move bestMove(Position& position, int depth) {
+    std::optional<Move> bestMove(Position& position, int depth) {
 
+        std::optional<Move> result;
+        if (depth == 0) return result; // no best move at depth 0
         Move bestMove;
         int64_t bestScore = -INF;
         int64_t score = 0;
@@ -25,7 +27,8 @@ namespace negamax {
             }
             position.undoMove(move, undoInfo.value()); // undo the move
         }
-        return bestMove;
+        result = bestMove;
+        return result;
     }
     
 
