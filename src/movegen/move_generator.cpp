@@ -52,20 +52,11 @@ bool MoveGenerator::castlingIllegal(const Position& position, Move move) {
     Color enemyColor = (position.getSideToMove() == Color::WHITE) ? Color::BLACK : Color::WHITE;
     if (position.isSquareAttacked(move.from, enemyColor)) return true; // the king's original position is in check (1st rule holds)
     SquareIndex inBetweenSquare; // the square between move.from and move.to
-    if (position.getSideToMove() == Color::WHITE) { // white to move
-        if (move.from.square < move.to.square) { // king side castle
-            inBetweenSquare.square = move.from.square + 1;
-        } else {
-            inBetweenSquare.square = move.from.square - 1; // queen side castle
+    if (move.from.square < move.to.square) { // king side castle
+        inBetweenSquare.square = move.from.square + 1;
+    } else {
+        inBetweenSquare.square = move.from.square - 1; // queen side castle
 
-        }
-    } else { // black to move
-        if (move.from.square < move.to.square) { // queen side castle
-            inBetweenSquare.square = move.from.square + 1;
-        } else {
-            inBetweenSquare.square = move.from.square - 1; // king side castle
-
-        }
     }
     if (position.isSquareAttacked(inBetweenSquare, enemyColor)) return true; // 2nd rule holds
     return false;
