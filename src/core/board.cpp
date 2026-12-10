@@ -11,7 +11,7 @@ std::vector<std::optional<SquareIndex>> Board::getKingSquares() const {
     SquareIndex king1i;
     SquareIndex king2i;
     bool firstFound = false;
-    for (size_t i = 0; i < 63; i++)
+    for (size_t i = 0; i < 64; i++)
     {
         Piece piece = this->board[i];
         if (piece.type == PieceType::KING) { // king found
@@ -24,8 +24,8 @@ std::vector<std::optional<SquareIndex>> Board::getKingSquares() const {
             }
         }
     }
-    king1 = king1;
-    king2 = king2;
+    king1 = king1i;
+    king2 = king2i;
     indices.push_back(king1); 
     indices.push_back(king2);
     return indices;

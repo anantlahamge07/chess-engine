@@ -61,24 +61,28 @@ std::vector<Move> MoveGenerator::pseudoSafeMoves(Position& position) {
         }
     }
     for (Move move: generatedPseudoMoves) {
+        // if (move.moveFlags == MoveFlags::CASTLE) continue;
         Color sideToMove = position.getSideToMove(); // the side to move
         std::optional<UndoInfo> undoInfo = position.makeMove(move);  // make the move
         UndoInfo undoInfoV;
-        if (undoInfo.has_value()) {
-            undoInfoV = position.makeMove(move).value();
+        if (!undoInfo.has_value()) {
+            continue;
         }
+        undoInfoV = undoInfo.value();
         if (sideToMove == Color::BLACK) {
 
-            if (position.isSquareAttacked(blackKing, sideToMove)) { // is the black king under check?
+            if (position.isSquareAttacked(blackKing, position.getSideToMove())) { // is the black king under check?
                 position.undoMove(move, undoInfoV); // undo the move
                 continue;
             }
+            position.undoMove(move, undoInfoV); // undo the move
             safeMoves.push_back(move); // add the safe move
         } else {
-            if (position.isSquareAttacked(whiteKing, sideToMove)) { // is the white king under check?
+            if (position.isSquareAttacked(whiteKing, position.getSideToMove())) { // is the white king under check?
                 position.undoMove(move, undoInfoV); // undo the move
                 continue;
             }
+            position.undoMove(move, undoInfoV); // undo the move
             safeMoves.push_back(move); // add the safe move
         }
     }
