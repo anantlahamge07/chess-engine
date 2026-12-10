@@ -11,6 +11,7 @@ add_library(engine
     src/core/position.cpp
     src/movegen/move_generator.cpp
     src/perft/perft.cpp
+    src/eval/evaluate.cpp
 )
 target_include_directories(engine PUBLIC include)
 target_compile_options(engine PRIVATE -Wall -Wextra)
