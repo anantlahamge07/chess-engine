@@ -8,7 +8,7 @@ namespace negamax {
         if (depth == 0) {
             return evaluation::eval(position);
         }
-        int64_t bestScore = INT16_MIN;
+        int64_t bestScore = -INF;
         int64_t score = 0;
         std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // get the safe moves form the current position
         for (Move move: safeMoves) {
