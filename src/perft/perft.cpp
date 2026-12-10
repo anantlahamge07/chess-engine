@@ -1,7 +1,7 @@
-#include "perft.hpp"
+#include "../../include/perft/perft.hpp"
 
 
-static uint64_t perft(Position& position, int depth) {
+ uint64_t perft(Position& position, int depth) {
     if (depth == 0) { // base case (leaf)
         return 1;
     }

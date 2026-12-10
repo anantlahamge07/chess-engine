@@ -12,6 +12,7 @@ void runMakeMoveTests();
 void runUndoMoveTests();
 void runAttackTests();
 void runLegalMoveTests();
+void runPerftTests();
 
 int main() {
     std::cout << "--- move generator ---\n";
@@ -28,6 +29,8 @@ int main() {
     runAttackTests();
     std::cout << "\n--- legal moves (pseudoSafeMoves) ---\n";
     runLegalMoveTests();
+    std::cout << "\n--- perft ---\n";
+    runPerftTests();
 
     std::cout << "\n" << passed << " passed, " << failed << " failed\n";
     return failed == 0 ? 0 : 1;

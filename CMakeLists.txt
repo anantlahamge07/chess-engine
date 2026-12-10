@@ -10,6 +10,7 @@ add_library(engine
     src/core/board.cpp
     src/core/position.cpp
     src/movegen/move_generator.cpp
+    src/perft/perft.cpp
 )
 target_include_directories(engine PUBLIC include)
 target_compile_options(engine PRIVATE -Wall -Wextra)
@@ -26,5 +27,6 @@ add_executable(tests
     tests/undoMoveTests.cpp
     tests/attackTests.cpp
     tests/legalMoveTests.cpp
+    tests/perftTests.cpp
 )
 target_link_libraries(tests PRIVATE engine)
