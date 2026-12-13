@@ -1,7 +1,8 @@
 #pragma once
 //  Shared test helpers: square/move conversion, building positions, and
 //  runIsolated(), which runs every test in its own child process with a
-//  2-second limit (Linux/macOS only, uses fork). A test that hangs is
+//  time limit of 2 seconds by default (Linux/macOS only, uses fork). Tests
+//  that are slow on purpose can pass a longer limit. A test that hangs is
 //  reported as HANG, one that crashes as CRASH, and all other tests still run.
 
 #include <algorithm>
@@ -84,13 +85,14 @@ inline int passed = 0;
 inline int failed = 0;
 
 // Runs one test body in a child process. The body returns true on success.
-// The child is killed after 2 seconds, so an endless loop can't block the other tests.
+// The child is killed after `seconds` (default 2), so an endless loop can't
+// block the other tests.
 template <typename TestBody>
-void runIsolated(const std::string& name, TestBody body) {
+void runIsolated(const std::string& name, TestBody body, unsigned seconds = 2) {
     std::cout.flush();
     pid_t pid = fork();
     if (pid == 0) {                      // child: run the test
-        alarm(2);
+        alarm(seconds);
         bool ok = body();
         std::cout.flush();
         _exit(ok ? 0 : 1);
@@ -105,7 +107,8 @@ void runIsolated(const std::string& name, TestBody body) {
     if (WIFSIGNALED(status)) {
         int sig = WTERMSIG(status);
         if (sig == SIGALRM) {
-            std::cout << "[HANG] " << name << " (did not finish within 2 seconds, endless loop?)\n";
+            std::cout << "[HANG] " << name << " (did not finish within " << seconds
+                      << " seconds, endless loop?)\n";
         } else {
             std::cout << "[CRASH] " << name << " (signal " << sig
                       << (sig == SIGSEGV ? ", segmentation fault: memory outside the array?" : "")

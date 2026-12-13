@@ -267,7 +267,7 @@ void roundTripTests() {
                 position.undoMove(first, *undo1);
             }
             return pass(name + " (" + std::to_string(count) + " moves)");
-        });
+        }, 15);  // about 100,000 round trips from Kiwipete: slow on purpose, so a longer limit
     }
 }
 
