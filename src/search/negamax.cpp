@@ -1,11 +1,16 @@
 #include "../../include/search/negamax.hpp"
 #include "../../include/movegen/move_generator.hpp"
+#include "../../include/core/types.hpp"
 #include "../../include/eval/evaluate.hpp"
 
 namespace negamax {
 
+    // Note: return value is in ms
+    int64_t elapsedTime(const SearchInfo& searchInfo) {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - searchInfo.startTime).count();
+    }
     // function returning the best move to take according to the best score
-    std::optional<Move> bestMove(Position& position, int depth) {
+    std::optional<Move> bestMove(Position& position, int depth, SearchInfo& searchInfo) {
 
         std::optional<Move> result;
         if (depth <= 0) return result; // no best move at depth <= 0
@@ -35,7 +40,7 @@ namespace negamax {
 
     // Note: negamax returns the score for the side to move from the given position
     // distance param showing how deep we went, so that mates in small number of moves can be distinguished from the mates with larger number of moves
-    int64_t negamax(Position& position, int depth, int distance) {
+    int64_t negamax(Position& position, int depth, int distance, SearchInfo& searchInfo) {
 
         if (depth == 0) {
             return evaluation::eval(position);

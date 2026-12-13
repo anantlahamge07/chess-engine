@@ -7,6 +7,7 @@ namespace negamax {
     constexpr int INF = 1000000;
     constexpr int MATE = 100000;
 
-    std::optional<Move> bestMove(Position& position, int depth);
-    int64_t negamax(Position& position, int depth, int distance);
+    int64_t elapsedTime(const SearchInfo& searchInfo);
+    std::optional<Move> bestMove(Position& position, int depth, SearchInfo& searchInfo);
+    int64_t negamax(Position& position, int depth, int distance, SearchInfo& searchInfo);
 }

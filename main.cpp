@@ -3,9 +3,11 @@
 #include "include/core/position.hpp"
 #include "include/search/negamax.hpp"
 #include "include/uci/uci_helpers.hpp"
+#include <sstream>
+#include <optional>
 
 
-int main(int argc, char const *argv[])
+int main(void)
 {
     Position position;
 
@@ -16,7 +18,7 @@ int main(int argc, char const *argv[])
         std::istringstream iss(input);
         std::string cmd;
         if (!(iss >> cmd)) { // read the command (first word)
-            break; // empty string
+            continue; // empty string
         }
 
         if (cmd == "quit") break;
@@ -46,7 +48,10 @@ int main(int argc, char const *argv[])
         }else if (cmd == "go"){
             std::string param;
             int wtime, btime, winc, binc;
-            wtime, btime, winc, binc = 0;
+            wtime = 0;
+            btime = 0;
+            winc = 0;
+            binc = 0;
             while(iss >> param) { // read until the end
                 if (param == "wtime") iss >> wtime;
                 if (param == "btime") iss >> btime;

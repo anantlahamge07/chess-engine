@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <chrono>
 
 // constants for board dimensions
 #define ROWS 8
@@ -72,6 +73,14 @@ struct UndoInfo {
     SquareIndex enPassantSquare;
     uint8_t halfMoveCount;
     
+};
+
+// for negamax
+struct SearchInfo {
+    std::chrono::steady_clock::time_point startTime;
+    int64_t timeBudget; // in ms for this move
+    bool stopped;
+    int64_t counter; // the node counter
 };
 // TODO:: implement me
 // // represents 64 squares using a 64 bit integer
