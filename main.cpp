@@ -56,10 +56,10 @@ int main(int argc, char const *argv[])
             // TODO: remove the hardcoded depth
             std::optional<Move> bestMove = negamax::bestMove(position, 4);
             if (!bestMove.has_value()){ 
-                std::cout << "best move: 0000" << std::endl;
-                break;
+                std::cout << "bestmove 0000" << std::endl;
+                continue;
             }
-            std::cout << "best move " << uciHelpers::moveToString(bestMove.value()) << std::endl;
+            std::cout << "bestmove " << uciHelpers::moveToString(bestMove.value()) << std::endl;
         }
         
     }
