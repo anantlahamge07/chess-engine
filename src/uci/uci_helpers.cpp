@@ -3,6 +3,7 @@
 #include "../../include/movegen/move_generator.hpp"
 #include <iostream>
 
+
 namespace uciHelpers {
 
     std::string moveToString(const Move& move) {

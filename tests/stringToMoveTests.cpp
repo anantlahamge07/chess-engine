@@ -29,7 +29,7 @@
 //    6. the position is unchanged afterwards
 
 #include "test_helpers.hpp"
-#include "uci/uci.hpp"
+#include "uci/uci_helpers.hpp"
 
 #include <optional>
 
@@ -37,7 +37,7 @@ namespace {
 
 // The engine's function under test. Change this line if your name differs.
 std::optional<Move> engineStringToMove(Position& position, const std::string& text) {
-    return uci::stringToMove(position, text);
+    return uciHelpers::stringToMove(position, text);
 }
 
 const std::string START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
