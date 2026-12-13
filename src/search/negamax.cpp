@@ -21,17 +21,20 @@ namespace negamax {
         if (safeMoves.empty()) return result; // no safe moves present
         for (Move move: safeMoves) {
             std::optional<UndoInfo> undoInfo = position.makeMove(move); // make the move
-            if (!undoInfo.has_value()) continue; 
+            if (!undoInfo.has_value()) continue;
 
             // Note: here we take the negative again, because after makeMove the side has already been flipped
             // so negamax returns the score for the opponent
-            score = -(negamax(position, depth - 1, 1));
+            score = -(negamax(position, depth - 1, 1), searchInfo);
 
             if (score > bestScore) { // update the best score and the best move
                 bestMove = move; 
                 bestScore = score;
             }
             position.undoMove(move, undoInfo.value()); // undo the move
+            if (searchInfo.stopped) { // this depth didn't finished
+                return std::nullopt;
+            }
         }
         result = bestMove;
         return result;
@@ -42,6 +45,15 @@ namespace negamax {
     // distance param showing how deep we went, so that mates in small number of moves can be distinguished from the mates with larger number of moves
     int64_t negamax(Position& position, int depth, int distance, SearchInfo& searchInfo) {
 
+        searchInfo.counter++; // increment the counter
+        if (searchInfo.counter % 2048 == 0) {
+            if (elapsedTime(searchInfo) >= searchInfo.timeBudget) {
+                searchInfo.stopped = true;
+            }
+        }
+        if (searchInfo.stopped) {
+            return 0;
+        }
         if (depth == 0) {
             return evaluation::eval(position);
         }
@@ -73,12 +85,15 @@ namespace negamax {
 
             // Note: main idea of negamax:
             // my score = -(my opponent's best score after my move)
-            score = -(negamax(position, depth - 1, distance + 1));
+            score = -(negamax(position, depth - 1, distance + 1, searchInfo));
 
             if (score > bestScore) { 
                 bestScore = score; // update the best score
             }
             position.undoMove(move, undoInfo.value());
+            if (searchInfo.stopped) {
+                return 0;
+            }
         }
         return bestScore;
     }
