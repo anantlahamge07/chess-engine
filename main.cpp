@@ -5,6 +5,7 @@
 #include "include/uci/uci_helpers.hpp"
 #include <sstream>
 #include <optional>
+#include <algorithm>
 
 
 int main(void)
@@ -48,6 +49,7 @@ int main(void)
         }else if (cmd == "go"){
             std::string param;
             SearchInfo searchInfo;
+            searchInfo.startTime = std::chrono::steady_clock::now();
             int wtime, btime, winc, binc;
             wtime = 0;
             btime = 0;
@@ -59,6 +61,18 @@ int main(void)
                 if (param == "winc") iss >> winc;
                 if (param == "binc") iss >> binc;
             }
+            int64_t budget;
+            if (position.getSideToMove() == Color::WHITE) {
+                budget = (wtime / 20) + (winc / 2) - MOVE_OVERHEAD;
+                budget = std::min(budget, wtime - MOVE_OVERHEAD); // clamping it to wtime - MOVE_OVERHEAD
+                budget = std::max(budget, static_cast<int64_t> (10)); // lower limit 10ms
+            } else {
+                budget = (btime / 20) + (binc / 2) - MOVE_OVERHEAD;
+                budget = std::min(budget, btime - MOVE_OVERHEAD); // clamping it to wtime - MOVE_OVERHEAD
+                budget = std::max(budget, static_cast<int64_t> (10)); // lower limit 10ms
+
+            }
+            searchInfo.timeBudget = budget;
             // TODO: remove the hardcoded depth
             std::optional<Move> bestMove = negamax::bestMove(position, 4, searchInfo);
             if (!bestMove.has_value()){ 

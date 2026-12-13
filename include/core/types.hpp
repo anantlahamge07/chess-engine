@@ -6,6 +6,8 @@
 #define ROWS 8
 #define COLUMNS 8
 
+// the safety margin for time budget
+constexpr int64_t MOVE_OVERHEAD = 50; // in ms
 enum class Color: uint8_t {
     WHITE,
     BLACK
