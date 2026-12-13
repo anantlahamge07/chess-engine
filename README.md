@@ -9,7 +9,7 @@ A chess engine written in **C++**. The project is being developed incrementally,
 
 ## Project status
 
-**The engine can play chess.** Move generation is complete and verified (perft matches the reference numbers on the starting position and the five standard reference positions), and on top of it there is now a material evaluation and a negamax search that returns the best move, finds mates and avoids stalemate. Everything is covered by **396 passing tests**. Next comes the UCI interface, so the engine can play in chess GUIs and as a bot on Lichess.
+**The engine plays on Lichess.** Move generation is complete and verified (perft matches the reference numbers on the starting position and the five standard reference positions). On top of it sit a material evaluation, a negamax search that returns the best move, finds mates and avoids stalemate, and a basic **UCI** interface. Through the lichess-bot bridge the engine plays real games as a BOT account on Lichess, and it has already beaten its author. Everything is covered by **523 passing tests**. Next: finish the UCI loop (FEN positions, time management) and make the engine stronger (alpha-beta, piece-square tables).
 
 ### Implemented
 
@@ -36,6 +36,15 @@ A chess engine written in **C++**. The project is being developed incrementally,
 - **Search** — in `include/search/negamax.hpp`, namespace `negamax`:
   - `negamax(Position&, int depth, int distance)` returns the score for the side to move, looking `depth` half-moves ahead (my score = minus the opponent's best score after my move). At depth 0 it returns the evaluation. With no legal moves it returns `-(MATE - distance)` for checkmate and `0` for stalemate, so faster mates score higher (`MATE` = 100,000, `INF` = 1,000,000).
   - `bestMove(Position&, int depth)` runs the search over the root moves and returns the best one as `std::optional<Move>`, empty when there is no legal move or the depth is below 1.
+- **UCI move notation** — in `include/uci/uci_helpers.hpp`, namespace `uciHelpers`:
+  - `moveToString(const Move&)` writes a move in long algebraic notation (`e2e4`, `e7e8q`): from square, to square and a lowercase promotion letter. Castling is written as the king's move (`e1g1`) and en passant as the pawn's move.
+  - `stringToMove(Position&, const std::string&)` turns such a string back into the full `Move` with the right flags, or returns an empty `std::optional` if it is not a legal move. It generates the legal moves and returns the one whose `moveToString` matches, so malformed text, illegal moves and promotions without a letter are all rejected, and the flags always come from the tested move generator.
+- **UCI loop** (`main.cpp`) — reads commands from stdin and answers on stdout (flushed after every reply, so it works through a pipe):
+  - `uci` → `id name Hercules 2.0`, `id author Anant`, `uciok`; `isready` → `readyok`; `ucinewgame` resets the position; `quit` ends the engine;
+  - `position startpos [moves ...]` rebuilds the position from the start and plays the moves with `stringToMove` + `makeMove`, stopping at the first move it can't play;
+  - `go` reads `wtime` / `btime` / `winc` / `binc` (not used yet), searches with `bestMove` at a fixed depth of 4 and answers `bestmove <move>`, or `bestmove 0000` when there is no legal move;
+  - unknown commands (for example `setoption`) are ignored.
+- **Lichess bot** — the engine runs as a BOT account through [lichess-bot](https://github.com/lichess-bot-devs/lichess-bot) (see *Playing on Lichess* below).
 - **Tests** — a separate `tests` executable covering:
   - 31 move generator tests (starting position, every piece type, edge and corner wrap checks, blocking, captures, promotions, side to move);
   - 42 FEN tests (board placement, game state, all castling combinations, 17 invalid FENs that must be rejected, "unchanged after a rejected FEN", and full-position checks on six reference positions including Kiwipete);
@@ -46,27 +55,36 @@ A chess engine written in **C++**. The project is being developed incrementally,
   - 58 legal move tests (pins, checks, double check, king safety, checkmate and stalemate, en passant pins, promotion, castling out of / through / into check, reference positions, and every move several moves deep compared with a simple rule check);
   - 46 perft tests (depth 0, mate and stalemate, the position being unchanged, the reference positions, and 14 small positions that each test one tricky rule);
   - 32 evaluation tests (symmetric positions are 0, color-flipped mirrors score the same, the side to move flips the sign, and the exact material values);
-  - 51 search tests (depth 0 = evaluation, exact scores compared with a reference negamax, best moves including mates in 1 and 2, mate and stalemate scores, faster mates scoring higher, no move when there is none, and depth 0 or below).
+  - 51 search tests (depth 0 = evaluation, exact scores compared with a reference negamax, best moves including mates in 1 and 2, mate and stalemate scores, faster mates scoring higher, no move when there is none, and depth 0 or below);
+  - 37 `moveToString` tests (hand-built moves, all 64 × 64 from/to pairs, castling / en passant / double push, all promotions for both colors, and every legal move of six positions compared with python-chess);
+  - 90 `stringToMove` tests (correct flags for every special move, a round trip of every legal move in ten positions and two moves deep from the start and Kiwipete, illegal moves and malformed text rejected, position unchanged).
 
 ### Next
 
-1. **Play loop / UCI**: a terminal loop to play against the engine (read a move like `e2e4`, match it against the legal moves, let the engine reply, detect checkmate and stalemate), then the **UCI** protocol (`uci`, `isready`, `ucinewgame`, `position ... moves ...`, `go ...` → `bestmove`, `quit`) with a simple time rule. Both need a move-to-text and a text-to-move helper.
-2. **Alpha-beta**: same result as negamax, much faster, so the engine can search 2–3 half-moves deeper in the same time.
+1. **Finish the UCI loop**:
+   - `position fen <6 fields> [moves ...]`: collect the words up to `moves`, join them and load them with `fen()`;
+   - print a warning to `std::cerr` when a move from the GUI can't be played (currently it is skipped silently);
+   - a blank line should be skipped (`continue`), not end the engine; end the loop when `std::getline` fails instead;
+   - initialise each of `wtime`, `btime`, `winc`, `binc` (the line `wtime, btime, winc, binc = 0;` only sets `binc`, because of the comma operator);
+   - add `#include <sstream>` and `#include <optional>` to `main.cpp`, and drop the unused `argc` / `argv`.
+2. **Alpha-beta**: same result as negamax, much faster, so the engine can search 2–3 half-moves deeper in the same time. Depth 4 currently takes up to ~2.6 s in busy middlegames (Kiwipete), and depth 5 would take minutes.
 3. **Piece-square tables**: a bonus or penalty per piece and square, so the engine develops its pieces, castles and pushes pawns instead of picking the first of many equal moves.
-4. **Draw rules in the search**: repetition and the 50-move rule, before playing real games.
-5. **Perft divide** and **speed** (perft nodes per second as the benchmark): store the king squares in `Position`, avoid allocating a new `std::vector` for every position, bulk counting at depth 1.
-6. Fix: `convertChessNotation` accepts invalid squares such as `e33` and throws on `ee`, so `fen()` doesn't reject every invalid en passant square yet.
-7. Cleanup (search and eval): rename the `negamax` module to something like `search` (it now holds more than negamax); merge the repeated `+value` / `-value` branches in `eval` before adding piece-square tables; rename the local variable `bestMove` inside the function `bestMove`; possibly return the score from `bestMove` too (useful for UCI `info score`).
-8. Cleanup (legal moves and perft): rename `pseudoSafeMoves` to something like `generateLegalMoves`; merge the duplicated white / black branches in `pseudoSafeMoves` and `castlingIllegal`; let `getKingSquares` leave the optional empty when a king is missing; make `generatePseudoLegalMoves` take a `const Position&` again (it doesn't change the position); include `move_generator.hpp` in `perft.cpp` instead of `perft.hpp`; possibly put perft in a `perft::` namespace.
-9. Cleanup (older): remove the sign-compare warning in the FEN parser, the duplicated promotion code and the duplicated rook squares in `makeMove` / `undoMove`; move the offset tables out of `types.hpp`; drop `isValidChar` in favour of `charToPiece`.
-10. Optional: `toFEN()` to write a position back out (useful for debugging and later for UCI output).
+4. **Time management**: iterative deepening with a time limit, using the side to move's clock (`wtime` or `btime`, about 1/30 of the remaining time plus the increment), instead of the fixed depth 4. Once this exists, the engine can also announce a `Move Overhead` option for lichess-bot.
+5. **Draw rules in the search**: repetition and the 50-move rule, so the engine doesn't repeat moves in a won position.
+6. **Tests**: re-enable all test groups in `tests/testMain.cpp` (only the two UCI groups currently run; with all of them, 523 tests pass). Possibly add tests for the UCI loop itself by piping commands into the `chess` binary.
+7. **Perft divide** and **speed** (perft nodes per second as the benchmark): store the king squares in `Position`, avoid allocating a new `std::vector` for every position, bulk counting at depth 1.
+8. Fix: `convertChessNotation` accepts invalid squares such as `e33` and throws on `ee` (it uses `std::stoi`), so `fen()` doesn't reject every invalid en passant square yet.
+9. Cleanup (UCI): remove `moveToString` from `tests/test_helpers.hpp` and use `uciHelpers::moveToString` there too; add `#pragma once` to `uci_helpers.hpp`; remove the `PAWN` promotion case in `moveToString`; possibly return the score from `bestMove` too (for UCI `info score`).
+10. Cleanup (search and eval): rename the `negamax` module to something like `search` (it now holds more than negamax); merge the repeated `+value` / `-value` branches in `eval` before adding piece-square tables; rename the local variable `bestMove` inside the function `bestMove`.
+11. Cleanup (legal moves and perft): rename `pseudoSafeMoves` to something like `generateLegalMoves`; merge the duplicated white / black branches in `pseudoSafeMoves` and `castlingIllegal`; let `getKingSquares` leave the optional empty when a king is missing; make `generatePseudoLegalMoves` take a `const Position&` again (it doesn't change the position); include `move_generator.hpp` in `perft.cpp` instead of `perft.hpp`; possibly put perft in a `perft::` namespace.
+12. Cleanup (older): remove the sign-compare warning in the FEN parser, the duplicated promotion code and the duplicated rook squares in `makeMove` / `undoMove`; move the offset tables out of `types.hpp`; drop `isValidChar` in favour of `charToPiece`.
+13. Optional: `toFEN()` to write a position back out (useful for debugging and for UCI output).
 
 ### Planned
 
-1. **Lichess bot**: run the engine through the lichess-bot bridge (needs UCI and a separate BOT account).
-2. **Measuring strength**: automated matches with cutechess-cli against Stockfish at limited strength (`UCI_LimitStrength` / `UCI_Elo`) or weak engines with known ratings, and new versions against old ones, to see how much each change is worth in Elo.
-3. Stronger search: move ordering, iterative deepening with a time limit, quiescence search, transposition table.
-4. *Later:* explore deep reinforcement learning — a neural-network evaluation trained through self-play.
+1. **Measuring strength**: automated matches with cutechess-cli against Stockfish at limited strength (`UCI_LimitStrength` / `UCI_Elo`) or weak engines with known ratings, and new versions against old ones, to see how much each change is worth in Elo.
+2. Stronger search: move ordering, quiescence search, transposition table (with Zobrist hashing, which repetition detection needs too).
+3. *Later:* explore deep reinforcement learning — a neural-network evaluation trained through self-play.
 
 ## Architecture
 
@@ -110,8 +128,8 @@ The engine is planned as a set of layers. Each layer depends only on the layers 
 | **legal moves** | Filter pseudo-legal moves: make the move, reject it if the own king is attacked, unmake it; reject castling out of or through check | movegen, make/unmake, attacks | Done |
 | **perft** | Count all move sequences to a given depth and compare with known reference numbers to verify move generation | legal moves, fen | Done (divide later) |
 | **eval** | Score a position from the side to move's point of view (material first, then piece-square tables) | position | Material done |
-| **search** | Find the best move: minimax → alpha-beta → move ordering, iterative deepening, transposition table | legal moves, eval | Negamax and `bestMove` done |
-| **uci** | Universal Chess Interface, so the engine can be used in GUIs such as Cute Chess or Arena, and on Lichess through lichess-bot | search, fen | Next |
+| **search** | Find the best move: minimax → alpha-beta → move ordering, iterative deepening, transposition table | legal moves, eval | Negamax and `bestMove` done; alpha-beta next |
+| **uci** | Universal Chess Interface, so the engine can be used in GUIs such as Cute Chess or Arena, and on Lichess through lichess-bot: move text helpers (`uciHelpers`) and the command loop in `main.cpp` | search, legal moves, fen | Basic loop done (`startpos` only, fixed depth 4) |
 
 ### Main flow
 
@@ -137,6 +155,10 @@ Settled:
 - **Mate scores:** `-(MATE - distance)` for the side that is mated, with `distance` counted in half-moves from the root, so the winning side prefers the fastest mate and the losing side the slowest. `INF` (1,000,000) is used instead of `INT_MIN`, because negating `INT_MIN` overflows.
 - **No move:** `bestMove` returns `std::optional<Move>`, empty in checkmate, stalemate or for a depth below 1, so a caller can never play a garbage move.
 - **Ties:** `bestMove` keeps the first move with the best score, so with material-only evaluation it often picks the first quiet move in generation order (from the a-file). Piece-square tables will break most of these ties.
+- **Text to move:** `stringToMove` doesn't parse the text itself. It compares it with `moveToString` of every legal move, so the flags always come from the move generator and anything that isn't a legal move is rejected for free. This costs one legal move generation per move from the GUI, which doesn't matter outside the search.
+- **UCI `position`:** the GUI sends the whole game every time, so `position` always rebuilds from the starting position (or FEN) and replays all moves, instead of adding moves to the current position. `go` doesn't play the move it found; the next `position` command contains it.
+- **UCI output:** every reply ends with `std::endl`, so it is flushed immediately. Through a pipe (as with lichess-bot) output is otherwise buffered, and the GUI would wait forever. Debug output goes to `std::cerr` only.
+- **Search depth for now:** a fixed depth of 4 in `go`; the clock values are read but not used until iterative deepening exists. Time controls for the bot are limited to rapid and classical, so a slow depth-4 search can't lose on time.
 - **"No en passant square" value:** the sentinel `NO_SQUARE` (index `64`).
 - **Castling rights:** one `uint8_t` bitmask using the `CastlingRights` flags (K = 1, Q = 2, k = 4, q = 8), combined with bitwise OR. `makeMove` clears the matching rights whenever a move starts or ends on a king or rook home square, which also covers a rook captured in its corner.
 - **FEN errors:** `fen()` returns `bool` and parses into temporaries first, committing to the `Position` only when the whole string is valid.
@@ -148,7 +170,7 @@ Still to settle, before the layer that depends on them is written:
 
 - **King squares:** keep scanning the board for now, or store both king squares in `Position` and update them in `makeMove`, `undoMove`, `fen()`, `reset()`, `clearBoard()` and `placePiece()`. Decided when working on speed.
 - **Bitboards:** a possible later optimisation, now that perft passes; perft will show whether they are worth it.
-- **Time management** (with UCI): how much of the remaining clock to spend per move; a simple start is about 1/30 of the remaining time.
+- **Time management** (with iterative deepening): how much of the remaining clock to spend per move; a simple start is about 1/30 of the remaining time plus the increment.
 - **Deep RL** (after search works): a neural network could replace or complement the hand-written `eval` module, and its move suggestions could guide the search. Because `eval` sits behind a clear interface and the engine already has legal move generation and make/unmake, a self-play training loop can reuse those layers. Keeping move generation fast matters here, since self-play needs millions of positions.
 
 ### Testing strategy
@@ -162,6 +184,8 @@ Still to settle, before the layer that depends on them is written:
 - **Perft tests** (`tests/perftTests.cpp`, working now): the main correctness check for move generation. The counts are compared with the reference values (starting position: 20, 400, 8,902, 197,281; Kiwipete and positions 3–6) and with python-chess for 14 small positions that each test one rule. Depths are kept small to fit the 2-second limit; deeper runs (starting position depth 5 = 4,865,609) are done from `main.cpp`.
 - **Evaluation tests** (`tests/evalTests.cpp`, working now): rules that hold for any evaluation (symmetric positions are 0, a color-flipped mirror scores the same, swapping the side to move flips the sign) and the exact material values. When piece-square tables come in, only the material group needs new numbers.
 - **Search tests** (`tests/searchTests.cpp`, working now): exact negamax scores at small depths compared with a reference negamax in python-chess (same values, positions without mates), best moves from `bestMove` (free pieces, a defended pawn, mates in 1 and 2), mate and stalemate scores, and the edge cases (no legal moves, depth 0 and below). A mate in 1 needs depth 2, because positions at depth 0 are only evaluated.
+- **UCI tests** (`tests/moveToStringTests.cpp`, `tests/stringToMoveTests.cpp`, working now): `moveToString` is checked on hand-built moves (no position needed), on all 4096 from/to pairs and on every legal move of six positions against python-chess. `stringToMove` must return exactly the generator's move (all four fields) for every legal move in ten positions and in every position two moves deep from the start and Kiwipete, must reject illegal and malformed input, and must leave the position unchanged. The round trip uses the `moveToString` from `test_helpers.hpp`, so these tests don't depend on the engine's own `moveToString`. The two-moves-deep Kiwipete test needs an optimised build (it times out at `-O0`).
+- **UCI loop** (by hand for now): pipe commands into the engine, e.g. `printf 'position startpos moves e2e4 e7e5\ngo\nquit\n' | ./build/chess` should print one `bestmove` line, and the fool's mate `position startpos moves f2f3 e7e5 g2g4 d8h4` followed by `go` should print `bestmove 0000`.
 - **Strength** (later): measured in games, not unit tests — automated matches against engines of known strength, and new versions against old ones.
 
 ## Project structure
@@ -180,8 +204,10 @@ Still to settle, before the layer that depends on them is written:
 │   │   └── move_generator.hpp
 │   ├── perft/
 │   │   └── perft.hpp
-│   └── search/
-│       └── negamax.hpp
+│   ├── search/
+│   │   └── negamax.hpp
+│   └── uci/
+│       └── uci_helpers.hpp
 ├── src/
 │   ├── core/
 │   │   ├── board.cpp
@@ -193,8 +219,10 @@ Still to settle, before the layer that depends on them is written:
 │   │   └── move_generator.cpp
 │   ├── perft/
 │   │   └── perft.cpp
-│   └── search/
-│       └── negamax.cpp
+│   ├── search/
+│   │   └── negamax.cpp
+│   └── uci/
+│       └── uci_helpers.cpp
 ├── tests/
 │   ├── testMain.cpp          # test runner entry point
 │   ├── test_helpers.hpp      # shared helpers, isolated test execution (fork + timeout)
@@ -207,14 +235,16 @@ Still to settle, before the layer that depends on them is written:
 │   ├── legalMoveTests.cpp    # legal move tests
 │   ├── perftTests.cpp        # perft tests
 │   ├── evalTests.cpp         # evaluation tests
-│   └── searchTests.cpp       # search (negamax, bestMove) tests
+│   ├── searchTests.cpp       # search (negamax, bestMove) tests
+│   ├── moveToStringTests.cpp # UCI move text tests
+│   └── stringToMoveTests.cpp # UCI text-to-move tests
 ├── CMakeLists.txt
-└── main.cpp                  # engine entry point (play loop / UCI next)
+└── main.cpp                  # engine entry point: the UCI loop
 ```
 
 ## Build
 
-The project needs **C++20** (it uses `std::span` and designated initializers). The full test suite takes a few seconds; most of it is perft.
+The project needs **C++20** (it uses `std::span` and designated initializers). `CMakeLists.txt` builds in **Release** mode by default, because without optimisation the engine is several times slower (shallower search in the same time) and one of the UCI tests runs past its time limit. Use a separate `-DCMAKE_BUILD_TYPE=Debug` build folder for debugging. The full test suite takes a few seconds; most of it is perft.
 
 With CMake:
 
@@ -222,17 +252,30 @@ With CMake:
 cmake -S . -B build
 cmake --build build
 ./build/tests      # run the test suite
-./build/chess      # engine entry point (play loop / UCI next)
+./build/chess      # the engine, speaking UCI on stdin/stdout
 ```
 
 Or the tests directly with g++:
 
 ```bash
-g++ -std=c++20 -Wall -Wextra -Iinclude tests/*.cpp src/*/*.cpp -o tests
+g++ -std=c++20 -O2 -Wall -Wextra -Iinclude tests/*.cpp src/*/*.cpp -o tests
 ./tests
 ```
 
 The test runner prints `[PASS]` / `[FAIL]` / `[CRASH]` / `[HANG]` per test plus a summary.
+
+## Playing on Lichess
+
+The engine plays as a BOT account through [lichess-bot](https://github.com/lichess-bot-devs/lichess-bot), a Python bridge that starts the engine and talks UCI to it.
+
+1. Create a **new** Lichess account that has never played a game (the upgrade to BOT is permanent, and a BOT account can't play through the website).
+2. Create an API token for it with only **"Play games with the bot API"** (`bot:play`).
+3. Install lichess-bot (clone, `python3 -m venv .venv`, `pip install -r requirements.txt`, `cp config.yml.default config.yml`).
+4. In `config.yml`: set `token`, `engine: dir` to the **absolute** path of the `build` folder, `engine: name` to `chess` and `protocol` to `uci`. Comment out everything under `engine: uci_options` (`Move Overhead`, `Threads`, `Hash`, ...): the engine announces no options yet, so lichess-bot stops when it tries to set them. Limit the accepted time controls to rapid and classical.
+5. `python3 lichess-bot.py -u` upgrades the account, `python3 lichess-bot.py` runs the bot.
+6. From a normal account, challenge the bot to a **Real time** game (for example 10+5, casual). Unlimited games are not accepted.
+
+Never commit `config.yml`: it contains the token. While the bot is running, `engine: dir` points at the live build output, so rebuild only between games.
 
 ## Design direction
 
