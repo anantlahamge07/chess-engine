@@ -2,6 +2,7 @@
 #include <iostream>
 #include "include/core/position.hpp"
 #include "include/search/negamax.hpp"
+#include "include/search/alphabeta.hpp"
 #include "include/uci/uci_helpers.hpp"
 #include <sstream>
 #include <optional>
@@ -77,7 +78,7 @@ int main(void)
             std::optional<Move> moveToPlay;
             while (depth++ <= 64)
             {
-                std::optional<Move> bestMove = negamax::bestMove(position, depth, searchInfo);
+                std::optional<Move> bestMove = AlphaBeta::bestMove(position, depth, searchInfo);
                 if (!searchInfo.stopped) {
                     moveToPlay = bestMove;
                 }
