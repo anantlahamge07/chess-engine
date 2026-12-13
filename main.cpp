@@ -50,7 +50,7 @@ int main(void)
             std::string param;
             SearchInfo searchInfo;
             searchInfo.startTime = std::chrono::steady_clock::now();
-            int wtime, btime, winc, binc;
+            int64_t wtime, btime, winc, binc;
             wtime = 0;
             btime = 0;
             winc = 0;
@@ -68,12 +68,12 @@ int main(void)
                 budget = std::max(budget, static_cast<int64_t> (10)); // lower limit 10ms
             } else {
                 budget = (btime / 20) + (binc / 2) - MOVE_OVERHEAD;
-                budget = std::min(budget, btime - MOVE_OVERHEAD); // clamping it to wtime - MOVE_OVERHEAD
+                budget = std::min(budget, btime - MOVE_OVERHEAD); // clamping it to btime - MOVE_OVERHEAD
                 budget = std::max(budget, static_cast<int64_t> (10)); // lower limit 10ms
 
             }
             searchInfo.timeBudget = budget;
-            int depth = 1;
+            int depth = 0;
             std::optional<Move> moveToPlay;
             while (depth++ <= 64)
             {
@@ -81,7 +81,7 @@ int main(void)
                 if (!searchInfo.stopped) {
                     moveToPlay = bestMove;
                 }
-                if (negamax::elapsedTime(searchInfo) >= budget/2) { // stop if more than half the time budget has passed
+                if (searchInfo.stopped) { // stop if the flag is set
                     break;
                 }
             }
