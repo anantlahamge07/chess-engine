@@ -73,13 +73,24 @@ int main(void)
 
             }
             searchInfo.timeBudget = budget;
-            // TODO: remove the hardcoded depth
-            std::optional<Move> bestMove = negamax::bestMove(position, 4, searchInfo);
-            if (!bestMove.has_value()){ 
+            int depth = 1;
+            std::optional<Move> moveToPlay;
+            while (depth++ <= 64)
+            {
+                std::optional<Move> bestMove = negamax::bestMove(position, depth, searchInfo);
+                if (!searchInfo.stopped) {
+                    moveToPlay = bestMove;
+                }
+                if (negamax::elapsedTime(searchInfo) >= budget/2) { // stop if more than half the time budget has passed
+                    break;
+                }
+            }
+            
+            if (!moveToPlay.has_value()){ 
                 std::cout << "bestmove 0000" << std::endl;
                 continue;
             }
-            std::cout << "bestmove " << uciHelpers::moveToString(bestMove.value()) << std::endl;
+            std::cout << "bestmove " << uciHelpers::moveToString(moveToPlay.value()) << std::endl;
         }
         
     }
