@@ -1,0 +1,106 @@
+#include "../../include/search/alphabeta.hpp"
+#include "../../include/search/negamax.hpp"
+#include "../../include/eval/evaluate.hpp"
+#include "../../include/movegen/move_generator.hpp"
+
+
+namespace AlphaBeta
+{
+    constexpr int INF = 1000000;
+    constexpr int MATE = 100000;
+
+    std::optional<Move> bestMove(Position& position, int depth, SearchInfo& searchInfo) {
+        std::optional<Move> result;
+        if (depth <= 0) return result; // no best move at depth <= 0
+        Move bestMove;
+        int64_t alpha = -INF; // the lower bound
+        int64_t beta = INF; // the upper bound
+        int64_t score = 0;
+        std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // generate the safe moves from our move generator
+        if (safeMoves.empty()) return result; // no safe moves present
+        for (Move move: safeMoves) {
+            std::optional<UndoInfo> undoInfo = position.makeMove(move); // make the move
+            if (!undoInfo.has_value()) continue;
+
+            // Note: here we take the negative again, because after makeMove the side has already been flipped
+            // so negamax returns the score for the opponent
+            score = -(alphaBeta(position, depth - 1, 1, searchInfo, alpha, beta));
+
+            if (score > alpha) { // update alpha and the best move
+                bestMove = move; 
+                alpha = score;
+            }
+            position.undoMove(move, undoInfo.value()); // undo the move
+            if (searchInfo.stopped) { // this depth didn't finished
+                return std::nullopt;
+            }
+        }
+        result = bestMove;
+        return result;
+
+    }
+    // Note: info abt the new params alpha and beta as compared to negamax
+    // alpha: the minimum score that the side to move is already guaranteed (the lower bound)
+    // beta: the maximum that the opponent allows (the upper bound)
+    int64_t alphaBeta(Position& position, int depth, int distance, SearchInfo& searchInfo, int64_t alpha, int64_t beta) {
+                searchInfo.counter++; // increment the counter
+        if (searchInfo.counter % 2048 == 0) {
+            if (negamax::elapsedTime(searchInfo) >= searchInfo.timeBudget) {
+                searchInfo.stopped = true;
+            }
+        }
+        if (searchInfo.stopped) {
+            return 0;
+        }
+        if (depth == 0) {
+            return evaluation::eval(position);
+        }
+        int64_t bestScore = -INF;
+        int64_t score = 0;
+        std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // get the safe moves form the current position
+
+        // Note: two cases, where there are no legal moves
+        // 1. when the king is in check, and has no place to move
+        // 2. stalemate
+        if (safeMoves.empty()) {
+            std::vector<std::optional<SquareIndex>> kingSquares = position.getBoard().getKingSquares(); // get the squares of the king
+            Color sideToMove = position.getSideToMove();
+            Color enemyColor = position.getSideToMove() == Color::WHITE ? Color::BLACK : Color::WHITE;
+            for (std::optional<SquareIndex> square: kingSquares) {
+                if (!square.has_value()) continue;
+                Piece piece = position.getBoard().retrievePiece(square.value());
+                if (piece.color == sideToMove) { // the side to move's king
+                    if (position.isSquareAttacked(square.value(), enemyColor)) { // side to move has lost
+                        return -(MATE - distance);
+                    }
+                }
+            }
+            return 0;
+        }
+        for (Move move: safeMoves) {
+            std::optional<UndoInfo> undoInfo = position.makeMove(move); // play the move
+            if (!undoInfo.has_value()) continue;
+
+            if (score >= beta) { // more than this would not be allowed by the opponent
+                return beta;
+            }
+            if (score > alpha) {
+                alpha = score;
+            }
+
+            // Note: main idea of negamax:
+            // my score = -(my opponent's best score after my move)
+            score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -beta, -alpha));
+
+            if (score > bestScore) {
+                bestScore = score; // update the best score
+            }
+            position.undoMove(move, undoInfo.value());
+            if (searchInfo.stopped) {
+                return 0;
+            }
+        }
+        return bestScore;
+    }
+
+}
