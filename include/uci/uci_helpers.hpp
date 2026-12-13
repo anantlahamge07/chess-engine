@@ -3,5 +3,5 @@
 
 namespace uciHelpers {
     std::string moveToString(const Move& move);
-    Move stringToMove(const std::string move);
+    std::optional<Move> stringToMove(Position& position, const std::string move);
 }

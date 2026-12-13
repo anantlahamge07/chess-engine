@@ -1,5 +1,6 @@
 #include "../../include/uci/uci_helpers.hpp"
 #include "../../include/core/square.hpp"
+#include "../../include/movegen/move_generator.hpp"
 #include <iostream>
 
 namespace uciHelpers {
@@ -13,16 +14,15 @@ namespace uciHelpers {
 
         char file = files[(from.square % 8)]; // getting the file
         uint8_t rank = (from.square / 8) + 1; // getting the rank
-        // std::cout << result << "\n";
         char fileTo = files[(to.square % 8)]; // getting the file
         uint8_t rankTo = (to.square / 8) + 1; // getting the rank
 
         result += file;
         result += static_cast<char>('0' + rank);
-        std::cout << result << "\n";
+        // std::cout << result << "\n";
         result += fileTo;
         result += static_cast<char>('0' + rankTo);
-        std::cout << result << "\n";
+        // std::cout << result << "\n";
 
         if (isPromotion) {
             PieceType type = move.promotion;
@@ -50,8 +50,20 @@ namespace uciHelpers {
         return result;
 
     }
-    Move stringToMove(const std::string move) {
-        Move result;
-        return result;
+    
+    std::optional<Move> stringToMove(Position& position, const std::string moveAsString) {
+        std::optional<Move> result;
+        if (moveAsString.empty()) return std::nullopt;
+        std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position);
+        for (Move move: safeMoves)
+        {
+            std::string moveToStr = moveToString(move);
+            if (moveToStr == moveAsString) {
+                result = move;
+                return result;
+            }
+        }
+        
+        return std::nullopt;
     }
 }

@@ -34,5 +34,6 @@ add_executable(tests
     tests/evalTests.cpp
     tests/searchTests.cpp
     tests/moveToStringTests.cpp
+    tests/stringToMoveTests.cpp
 )
 target_link_libraries(tests PRIVATE engine)

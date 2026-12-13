@@ -14,6 +14,7 @@ void runPerftTests();
 void runEvalTests();
 void runSearchTests();
 void runMoveToStringTests();
+void runStringToMoveTests();
 
 int main() {
     // std::cout << "--- move generator ---\n";
@@ -38,6 +39,8 @@ int main() {
     // runSearchTests();
     std::cout << "\n--- uci (MoveToString) ---\n";
     runMoveToStringTests();
+    std::cout << "\n--- uci (stringToMove) ---\n";
+    runStringToMoveTests();
 
 
     std::cout << "\n" << passed << " passed, " << failed << " failed\n";
