@@ -78,9 +78,9 @@ struct UndoInfo {
 // for negamax
 struct SearchInfo {
     std::chrono::steady_clock::time_point startTime;
-    int64_t timeBudget; // in ms for this move
-    bool stopped;
-    int64_t counter; // the node counter
+    int64_t timeBudget = 0; // in ms for this move
+    bool stopped = false;
+    int64_t counter = 0; // the node counter
 };
 // TODO:: implement me
 // // represents 64 squares using a 64 bit integer

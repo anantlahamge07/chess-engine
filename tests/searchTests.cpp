@@ -1,12 +1,16 @@
-//  Search tests  (negamax::negamax(Position&, int depth, int distance) from
-//  include/search/negamax.hpp)
+//  Search tests  (negamax::negamax(Position&, int depth, int distance, SearchInfo&)
+//  from include/search/negamax.hpp)
 //
 //  negamax returns the score of the position from the point of view of the
 //  side to move, looking `depth` half-moves ahead. At depth 0 it returns the
 //  evaluation. `distance` is how many half-moves the position is away from
 //  the root; the tests start every search with distance 0.
 //
-//  bestMove(Position&, int depth) returns the best move, or an empty
+//  The tests are about search results, not time management, so every search
+//  gets a SearchInfo with a huge time budget (see noTimeLimit below) and is
+//  never stopped.
+//
+//  bestMove(Position&, int depth, SearchInfo&) returns the best move, or an empty
 //  std::optional when there is none (checkmate, stalemate). The best-move
 //  tests call it and check the move it picks. For the scores of all root
 //  moves (mate scores, the stalemating move, failure messages) the tests use
@@ -31,6 +35,7 @@
 #include "search/negamax.hpp"
 #include "eval/evaluate.hpp"
 
+#include <chrono>
 #include <optional>
 #include <set>
 #include <utility>
@@ -64,8 +69,25 @@ bool load(const std::string& name, Position& position, const std::string& fen) {
     return fail(name, "fen() rejected the test position: " + fen);
 }
 
+// A SearchInfo that never runs out of time: all fields set explicitly,
+// start time now, budget of about a year.
+SearchInfo noTimeLimit() {
+    SearchInfo info;
+    info.startTime = std::chrono::steady_clock::now();
+    info.timeBudget = 365LL * 24 * 60 * 60 * 1000;
+    info.stopped = false;
+    info.counter = 0;
+    return info;
+}
+
 long long search(Position& position, int depth, int distance = 0) {
-    return static_cast<long long>(negamax::negamax(position, depth, distance));
+    SearchInfo info = noTimeLimit();
+    return static_cast<long long>(negamax::negamax(position, depth, distance, info));
+}
+
+std::optional<Move> findBestMove(Position& position, int depth) {
+    SearchInfo info = noTimeLimit();
+    return negamax::bestMove(position, depth, info);
 }
 
 std::string describe(const Position& position) {
@@ -215,7 +237,7 @@ void checkBestMove(const std::string& name, const std::string& fen, int depth,
         if (!load(fullName, position, fen)) return false;
         const std::string before = describe(position);
 
-        std::optional<Move> chosen = negamax::bestMove(position, depth);
+        std::optional<Move> chosen = findBestMove(position, depth);
 
         std::vector<std::string> problems;
         if (describe(position) != before) problems.push_back("the position was changed by bestMove");
@@ -246,7 +268,7 @@ void checkNoMove(const std::string& name, const std::string& fen, int depth) {
     runIsolated(fullName, [&]() -> bool {
         Position position;
         if (!load(fullName, position, fen)) return false;
-        std::optional<Move> chosen = negamax::bestMove(position, depth);
+        std::optional<Move> chosen = findBestMove(position, depth);
         if (!chosen.has_value()) return pass(fullName);
         return fail(fullName, "expected no move (there are no legal moves), but bestMove returned "
                               + moveToString(*chosen) + "\n       fen: " + fen);
@@ -261,7 +283,7 @@ void checkBadDepth(const std::string& name, int depth) {
     runIsolated(fullName, [&]() -> bool {
         Position position;
         if (!load(fullName, position, START)) return false;
-        std::optional<Move> chosen = negamax::bestMove(position, depth);
+        std::optional<Move> chosen = findBestMove(position, depth);
         if (!chosen.has_value()) return pass(fullName);
         for (const Move& move : MoveGenerator::pseudoSafeMoves(position)) {
             if (moveToString(move) == moveToString(*chosen)) return pass(fullName);

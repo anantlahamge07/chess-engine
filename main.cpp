@@ -47,6 +47,7 @@ int main(void)
             
         }else if (cmd == "go"){
             std::string param;
+            SearchInfo searchInfo;
             int wtime, btime, winc, binc;
             wtime = 0;
             btime = 0;
@@ -59,7 +60,7 @@ int main(void)
                 if (param == "binc") iss >> binc;
             }
             // TODO: remove the hardcoded depth
-            std::optional<Move> bestMove = negamax::bestMove(position, 4);
+            std::optional<Move> bestMove = negamax::bestMove(position, 4, searchInfo);
             if (!bestMove.has_value()){ 
                 std::cout << "bestmove 0000" << std::endl;
                 continue;

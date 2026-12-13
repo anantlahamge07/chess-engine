@@ -25,7 +25,7 @@ namespace negamax {
 
             // Note: here we take the negative again, because after makeMove the side has already been flipped
             // so negamax returns the score for the opponent
-            score = -(negamax(position, depth - 1, 1), searchInfo);
+            score = -(negamax(position, depth - 1, 1, searchInfo));
 
             if (score > bestScore) { // update the best score and the best move
                 bestMove = move; 
@@ -87,7 +87,7 @@ namespace negamax {
             // my score = -(my opponent's best score after my move)
             score = -(negamax(position, depth - 1, distance + 1, searchInfo));
 
-            if (score > bestScore) { 
+            if (score > bestScore) {
                 bestScore = score; // update the best score
             }
             position.undoMove(move, undoInfo.value());
