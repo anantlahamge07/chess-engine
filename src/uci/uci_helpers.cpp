@@ -1,10 +1,11 @@
 #include "../../include/uci/uci_helpers.hpp"
 #include "../../include/core/square.hpp"
+#include <iostream>
 
 namespace uciHelpers {
 
     std::string moveToString(const Move& move) {
-        std::string result = "";
+        std::string result;
         SquareIndex from = move.from;
         SquareIndex to = move.to;
 
@@ -12,12 +13,16 @@ namespace uciHelpers {
 
         char file = files[(from.square % 8)]; // getting the file
         uint8_t rank = (from.square / 8) + 1; // getting the rank
-
+        // std::cout << result << "\n";
         char fileTo = files[(to.square % 8)]; // getting the file
         uint8_t rankTo = (to.square / 8) + 1; // getting the rank
 
-        result += file + static_cast<char>('0' + rank);
-        result += fileTo + static_cast<char>('0' + rankTo);
+        result += file;
+        result += static_cast<char>('0' + rank);
+        std::cout << result << "\n";
+        result += fileTo;
+        result += static_cast<char>('0' + rankTo);
+        std::cout << result << "\n";
 
         if (isPromotion) {
             PieceType type = move.promotion;

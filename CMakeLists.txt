@@ -13,6 +13,7 @@ add_library(engine
     src/perft/perft.cpp
     src/eval/evaluate.cpp
     src/search/negamax.cpp
+    src/uci/uci_helpers.cpp
 )
 target_include_directories(engine PUBLIC include)
 target_compile_options(engine PRIVATE -Wall -Wextra)
@@ -32,5 +33,6 @@ add_executable(tests
     tests/perftTests.cpp
     tests/evalTests.cpp
     tests/searchTests.cpp
+    tests/moveToStringTests.cpp
 )
 target_link_libraries(tests PRIVATE engine)
