@@ -1,6 +1,7 @@
 #include <string>
 #include <iostream>
 #include "include/core/position.hpp"
+#include "include/search/negamax.hpp"
 #include "include/uci/uci_helpers.hpp"
 
 
@@ -38,19 +39,24 @@ int main(int argc, char const *argv[])
             while (iss >> param) // read the move
             {
                 std::optional<Move> move = uciHelpers::stringToMove(position, param); // parse the move
+                if (!move.has_value())
                 position.makeMove(move.value()); // play the move
             }
             
         }else if (cmd == "go"){
             std::string param;
-            int wtime, btime, winc, binc = 0;
+            int wtime, btime, winc, binc;
+            wtime, btime, winc, binc = 0;
             while(iss >> param) { // read until the end
                 if (param == "wtime") iss >> wtime;
-                if (param == "btim") iss >> btime;
+                if (param == "btime") iss >> btime;
                 if (param == "winc") iss >> winc;
                 if (param == "binc") iss >> binc;
             }
-            int timePerMove = ;
+            // TODO: remove the hardcoded depth
+            std::optional<Move> bestMove = negamax::bestMove(position, 4);
+            if (!bestMove.has_value()) std::cout << "best move: 0000" << std::endl;
+            std::cout << "best move: " << uciHelpers::moveToString(bestMove.value()) << std::endl;
         }
         
     }
