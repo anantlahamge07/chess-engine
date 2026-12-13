@@ -15,6 +15,7 @@ void runEvalTests();
 void runSearchTests();
 void runMoveToStringTests();
 void runStringToMoveTests();
+void runAlphaBetaTests();
 
 int main() {
     std::cout << "--- move generator ---\n";
@@ -41,6 +42,8 @@ int main() {
     runMoveToStringTests();
     std::cout << "\n--- uci (stringToMove) ---\n";
     runStringToMoveTests();
+    std::cout << "\n--- search (alphaBeta vs negamax) ---\n";
+    runAlphaBetaTests();
 
 
     std::cout << "\n" << passed << " passed, " << failed << " failed\n";

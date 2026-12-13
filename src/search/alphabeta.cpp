@@ -25,7 +25,7 @@ namespace AlphaBeta
             score = -(alphaBeta(position, depth - 1, 1, searchInfo, -beta, -alpha));
 
             if (score > alpha) { // update alpha and the best move
-                bestMove = move; 
+                bestMove = move;
                 alpha = score;
             }
             position.undoMove(move, undoInfo.value()); // undo the move
