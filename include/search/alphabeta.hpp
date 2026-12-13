@@ -10,5 +10,5 @@ namespace AlphaBeta
     constexpr int MATE = 100000;
 
     std::optional<Move> bestMove(Position& position, int depth, SearchInfo& searchInfo);
-    int64_t alphaBeta(Position& position, int depth, int distance, SearchInfo& searchInfo);
+    int64_t alphaBeta(Position& position, int depth, int distance, SearchInfo& searchInfo, int64_t alpha, int64_t beta);
 }

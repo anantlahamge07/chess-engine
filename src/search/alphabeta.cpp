@@ -6,8 +6,6 @@
 
 namespace AlphaBeta
 {
-    constexpr int INF = 1000000;
-    constexpr int MATE = 100000;
 
     std::optional<Move> bestMove(Position& position, int depth, SearchInfo& searchInfo) {
         std::optional<Move> result;
@@ -24,7 +22,7 @@ namespace AlphaBeta
 
             // Note: here we take the negative again, because after makeMove the side has already been flipped
             // so negamax returns the score for the opponent
-            score = -(alphaBeta(position, depth - 1, 1, searchInfo, alpha, beta));
+            score = -(alphaBeta(position, depth - 1, 1, searchInfo, -beta, -alpha));
 
             if (score > alpha) { // update alpha and the best move
                 bestMove = move; 
@@ -81,17 +79,18 @@ namespace AlphaBeta
             std::optional<UndoInfo> undoInfo = position.makeMove(move); // play the move
             if (!undoInfo.has_value()) continue;
 
+            
+            // Note: main idea of negamax:
+            // my score = -(my opponent's best score after my move)
+            score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -beta, -alpha));
+            
             if (score >= beta) { // more than this would not be allowed by the opponent
+                position.undoMove(move, undoInfo.value()); // undo the move
                 return beta;
             }
             if (score > alpha) {
                 alpha = score;
             }
-
-            // Note: main idea of negamax:
-            // my score = -(my opponent's best score after my move)
-            score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -beta, -alpha));
-
             if (score > bestScore) {
                 bestScore = score; // update the best score
             }

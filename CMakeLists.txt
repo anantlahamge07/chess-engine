@@ -17,6 +17,7 @@ add_library(engine
     src/eval/evaluate.cpp
     src/search/negamax.cpp
     src/uci/uci_helpers.cpp
+    src/search/alphabeta.cpp
 )
 target_include_directories(engine PUBLIC include)
 target_compile_options(engine PRIVATE -Wall -Wextra)
