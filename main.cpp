@@ -39,7 +39,7 @@ int main(int argc, char const *argv[])
             while (iss >> param) // read the move
             {
                 std::optional<Move> move = uciHelpers::stringToMove(position, param); // parse the move
-                if (!move.has_value())
+                if (!move.has_value()) break;
                 position.makeMove(move.value()); // play the move
             }
             
@@ -55,8 +55,11 @@ int main(int argc, char const *argv[])
             }
             // TODO: remove the hardcoded depth
             std::optional<Move> bestMove = negamax::bestMove(position, 4);
-            if (!bestMove.has_value()) std::cout << "best move: 0000" << std::endl;
-            std::cout << "best move: " << uciHelpers::moveToString(bestMove.value()) << std::endl;
+            if (!bestMove.has_value()){ 
+                std::cout << "best move: 0000" << std::endl;
+                break;
+            }
+            std::cout << "best move " << uciHelpers::moveToString(bestMove.value()) << std::endl;
         }
         
     }
