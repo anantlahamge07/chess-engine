@@ -51,7 +51,7 @@ namespace AlphaBeta
             return 0;
         }
         if (depth == 0) {
-            return quiescence(position, distance + 1, searchInfo, -beta, -alpha);
+            return quiescence(position, distance + 1, searchInfo, alpha, beta);
         }
         int64_t bestScore = -INF;
         int64_t score = 0;
@@ -150,7 +150,9 @@ namespace AlphaBeta
             }
 
             position.undoMove(move, undoInfo.value()); // undo the move
-
+            if (searchInfo.stopped) {
+                return 0;
+            }
         }
         // that's the best the side to move can get either the standPat value or a better capture line
         return alpha;
