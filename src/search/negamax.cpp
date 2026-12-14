@@ -55,7 +55,7 @@ namespace negamax {
             return 0;
         }
         if (depth == 0) {
-            return evaluation::eval(position);
+            return evaluation::evalSmarter(position);
         }
         int64_t bestScore = -INF;
         int64_t score = 0;

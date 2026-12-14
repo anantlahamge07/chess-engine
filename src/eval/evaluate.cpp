@@ -121,7 +121,7 @@ namespace evaluation {
             }
             mg[static_cast<int>(piece.color)] += mg_value[static_cast<int>(piece.type) - 1] + mg_table[j];
             eg[static_cast<int>(piece.color)] += eg_value[static_cast<int>(piece.type) - 1] + eg_table[j];
-            gamePhase += gamephaseInc[(static_cast<int>(piece.type) - 1)];
+            gamePhase += gamephaseInc[2 * (static_cast<int>(piece.type) - 1)];
         }
         
         // tapered evaluation
@@ -132,10 +132,11 @@ namespace evaluation {
         if (mgPhase > 24) mgPhase = 24; // cap at 24
         int egPhase = 24 - mgPhase;
         
+        int result = (mgScore * mgPhase + egScore * egPhase) / 24;
         if (position.getSideToMove() == Color::WHITE) {
-            return (mgScore * mgPhase + egScore * egPhase) / 24;
+            return result;
         } else {
-            return -((mgScore * mgPhase + egScore * egPhase) / 24);
+            return -result;
         }
 
     }
