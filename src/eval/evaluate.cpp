@@ -1,4 +1,6 @@
 #include "../../include/eval/evaluate.hpp"
+#include "../../include/utils/piece_square_tables.hpp"
+
 
 namespace evaluation {
 
@@ -55,5 +57,18 @@ namespace evaluation {
         }
         return score;
         
+    }
+    int evalSmarter(const Position& position) {
+
+        // Note: taken from PeSTO's Evaluation Function
+        int mg_value[6] = { 82, 337, 365, 477, 1025,  0};
+        int eg_value[6] = { 94, 281, 297, 512,  936,  0};
+
+        // each piece has these values one for middle game and one for endgame
+        int mg[2];
+        int eg[2];
+
+        
+
     }
 }
