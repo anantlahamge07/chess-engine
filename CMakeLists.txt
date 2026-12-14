@@ -36,6 +36,7 @@ add_executable(tests
     tests/legalMoveTests.cpp
     tests/perftTests.cpp
     tests/evalTests.cpp
+    tests/evalSmarterTests.cpp
     tests/searchTests.cpp
     tests/moveToStringTests.cpp
     tests/stringToMoveTests.cpp

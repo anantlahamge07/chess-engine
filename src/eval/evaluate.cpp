@@ -65,10 +65,10 @@ namespace evaluation {
         int eg_value[6] = { 94, 281, 297, 512,  936,  0};
 
         // each piece has these values one for middle game and one for endgame
-        int mg[2];
-        int eg[2];
+        int mg[2] = {0};
+        int eg[2] = {0};
 
-        int gamephaseInc[12] = {0,0,1,1,1,1,2,2,4,4,0,0};
+        int gamephaseInc[12] = {0,0,1,1,1,1,2,2,4,4,0,0}; // p n b r q k
 
         const int* mg_table = nullptr;
         const int* eg_table = nullptr;
@@ -132,7 +132,11 @@ namespace evaluation {
         if (mgPhase > 24) mgPhase = 24; // cap at 24
         int egPhase = 24 - mgPhase;
         
-        return (mgScore * mgPhase + egScore * egPhase) / 24;
+        if (position.getSideToMove() == Color::WHITE) {
+            return (mgScore * mgPhase + egScore * egPhase) / 24;
+        } else {
+            return -((mgScore * mgPhase + egScore * egPhase) / 24);
+        }
 
     }
 }
