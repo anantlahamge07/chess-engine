@@ -64,11 +64,11 @@ int main(void)
             }
             int64_t budget;
             if (position.getSideToMove() == Color::WHITE) {
-                budget = (wtime / 20) + (winc / 2) - MOVE_OVERHEAD;
+                budget = (wtime / 30) + (winc / 2) - MOVE_OVERHEAD;
                 budget = std::min(budget, wtime - MOVE_OVERHEAD); // clamping it to wtime - MOVE_OVERHEAD
                 budget = std::max(budget, static_cast<int64_t> (10)); // lower limit 10ms
             } else {
-                budget = (btime / 20) + (binc / 2) - MOVE_OVERHEAD;
+                budget = (btime / 30) + (binc / 2) - MOVE_OVERHEAD;
                 budget = std::min(budget, btime - MOVE_OVERHEAD); // clamping it to btime - MOVE_OVERHEAD
                 budget = std::max(budget, static_cast<int64_t> (10)); // lower limit 10ms
 

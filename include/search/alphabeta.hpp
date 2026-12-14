@@ -11,4 +11,5 @@ namespace AlphaBeta
 
     std::optional<Move> bestMove(Position& position, int depth, SearchInfo& searchInfo);
     int64_t alphaBeta(Position& position, int depth, int distance, SearchInfo& searchInfo, int64_t alpha, int64_t beta);
+    int64_t quiescence(Position& position, int distance, SearchInfo& searchInfo, int64_t alpha, int64_t beta);
 }

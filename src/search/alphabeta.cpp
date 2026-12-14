@@ -41,7 +41,7 @@ namespace AlphaBeta
     // alpha: the minimum score that the side to move is already guaranteed (the lower bound)
     // beta: the maximum that the opponent allows (the upper bound)
     int64_t alphaBeta(Position& position, int depth, int distance, SearchInfo& searchInfo, int64_t alpha, int64_t beta) {
-                searchInfo.counter++; // increment the counter
+        searchInfo.counter++; // increment the counter
         if (searchInfo.counter % 2048 == 0) {
             if (negamax::elapsedTime(searchInfo) >= searchInfo.timeBudget) {
                 searchInfo.stopped = true;
@@ -51,11 +51,11 @@ namespace AlphaBeta
             return 0;
         }
         if (depth == 0) {
-            return evaluation::evalSmarter(position);
+            return quiescence(position, distance + 1, searchInfo, -beta, -alpha);
         }
         int64_t bestScore = -INF;
         int64_t score = 0;
-        std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // get the safe moves form the current position
+        std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // get the safe moves from the current position
 
         // Note: two cases, where there are no legal moves
         // 1. when the king is in check, and has no place to move
@@ -101,5 +101,59 @@ namespace AlphaBeta
         }
         return bestScore;
     }
+    int64_t quiescence(Position& position, int distance, SearchInfo& searchInfo, int64_t alpha, int64_t beta) {
+        searchInfo.counter++; // increment the counter
+        if (searchInfo.counter % 2048 == 0) {
+            if (negamax::elapsedTime(searchInfo) >= searchInfo.timeBudget) {
+                searchInfo.stopped = true;
+            }
+        }
+        if (searchInfo.stopped) {
+            return 0;
+        }
+        // this is the score the side to move gets, if it doesn't capture anything
+        int standPat = evaluation::evalSmarter(position); // eval this position as it is
+        int score;
+        if (standPat >= beta) { // the opponent would never allow this position, so stop search exactly like the beta case in alpha beta
+            return beta;
+        }
 
+        if (standPat > alpha) { // raise the alpha
+            alpha = standPat;
+        }
+
+        // Note: from now on, a capture only counts if it's better than not capturing
+
+        std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // get the safe moves from the current position
+        std::vector<Move> captures;
+        for (Move move: safeMoves) // filter the captures
+        {
+            if (move.moveFlags == MoveFlags::EN_PASSANT || position.getBoard().is_occupied(move.to)) {
+                captures.push_back(move);
+            }
+        }
+        
+        for (Move move: captures)
+        {
+            std::optional<UndoInfo> undoInfo = position.makeMove(move); // play the move
+            if (!undoInfo.has_value()) continue;
+
+            // my score = -(my opponent's best score after my move)
+            score = -(quiescence(position, distance + 1, searchInfo, -beta, -alpha));
+
+            if (score >= beta) { // more than this would not be allowed by the opponent (the cutoff)
+                position.undoMove(move, undoInfo.value()); // undo the move
+                return beta;
+            }
+            if (score > alpha) {
+                alpha = score;
+            }
+
+            position.undoMove(move, undoInfo.value()); // undo the move
+
+        }
+        // that's the best the side to move can get either the standPat value or a better capture line
+        return alpha;
+        
+    }
 }
