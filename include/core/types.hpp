@@ -89,6 +89,8 @@ struct SearchInfo {
     int64_t timeBudget = 0; // in ms for this move
     bool stopped = false;
     int64_t counter = 0; // the node counter
+    //TODO: add killer moves
+    // Move killerMoves[64][2]; // for the killer moves
 };
 // TODO:: implement me
 // // represents 64 squares using a 64 bit integer

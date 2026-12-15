@@ -2,7 +2,7 @@
 #include "../../include/search/negamax.hpp"
 #include "../../include/eval/evaluate.hpp"
 #include "../../include/movegen/move_generator.hpp"
-#include <algorithm>
+#include <algorithm> // for std::sort, std::find_if and std::rotate
 
 namespace AlphaBeta
 {
@@ -127,7 +127,7 @@ namespace AlphaBeta
             // my score = -(my opponent's best score after my move)
             score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -beta, -alpha));
             
-            if (score >= beta) { // more than this would not be allowed by the opponent
+            if (score >= beta) { // more than this would not be allowed by the opponent (the cutoff)
                 position.undoMove(capture.move, undoInfo.value()); // undo the move
                 return beta;
             }
