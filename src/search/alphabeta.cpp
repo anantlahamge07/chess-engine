@@ -2,7 +2,7 @@
 #include "../../include/search/negamax.hpp"
 #include "../../include/eval/evaluate.hpp"
 #include "../../include/movegen/move_generator.hpp"
-
+#include <algorithm>
 
 namespace AlphaBeta
 {
@@ -125,31 +125,48 @@ namespace AlphaBeta
         // Note: from now on, a capture only counts if it's better than not capturing
 
         std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // get the safe moves from the current position
-        std::vector<Move> captures;
+        std::vector<Capture> captures;
+        int captureScore;
+        int pieceValues[6] = {1, 3, 3, 5, 9, 10}; // p n b r q k
         for (Move move: safeMoves) // filter the captures
         {
             if (move.moveFlags == MoveFlags::EN_PASSANT || position.getBoard().is_occupied(move.to)) {
-                captures.push_back(move);
+                Capture capture;
+                capture.move = move;
+                Piece victim = position.getBoard().retrievePiece(move.to);
+                Piece attacker = position.getBoard().retrievePiece(move.from);
+                if (move.moveFlags == MoveFlags::EN_PASSANT) { // en passant so the victim here is just pawn
+                    captureScore = 10 * pieceValues[static_cast<int>(PieceType::PAWN) - 1] - pieceValues[static_cast<int>(attacker.type) - 1];
+                    capture.score = captureScore;
+                    captures.push_back(capture);
+                    continue;
+                }
+                captureScore = 10 * pieceValues[static_cast<int>(victim.type)] - pieceValues[static_cast<int>(attacker.type)];
+                capture.score = captureScore;
+                captures.push_back(capture);
             }
         }
-        
-        for (Move move: captures)
+
+        std::sort(captures.begin(), captures.end(), [] (Capture c1, Capture c2) {
+            return c1.score > c2.score; // sort the vector for the most scored capture in the beginning
+        });
+        for (Capture capture: captures)
         {
-            std::optional<UndoInfo> undoInfo = position.makeMove(move); // play the move
+            std::optional<UndoInfo> undoInfo = position.makeMove(capture.move); // play the move
             if (!undoInfo.has_value()) continue;
 
             // my score = -(my opponent's best score after my move)
             score = -(quiescence(position, distance + 1, searchInfo, -beta, -alpha));
 
             if (score >= beta) { // more than this would not be allowed by the opponent (the cutoff)
-                position.undoMove(move, undoInfo.value()); // undo the move
+                position.undoMove(capture.move, undoInfo.value()); // undo the move
                 return beta;
             }
             if (score > alpha) {
                 alpha = score;
             }
 
-            position.undoMove(move, undoInfo.value()); // undo the move
+            position.undoMove(capture.move, undoInfo.value()); // undo the move
             if (searchInfo.stopped) {
                 return 0;
             }

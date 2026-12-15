@@ -68,6 +68,11 @@ struct Move {
     MoveFlags moveFlags;
 };
 
+struct Capture {
+    Move move;
+    int score; // for MVV-LVA
+};
+
 // for undoMove
 struct UndoInfo {
     Piece piece;
