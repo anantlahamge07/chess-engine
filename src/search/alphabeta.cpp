@@ -41,7 +41,7 @@ namespace AlphaBeta
         });
         return captures;
     }
-    std::optional<Move> bestMove(Position& position, int depth, SearchInfo& searchInfo, std::optional<Move>& lastBest) {
+    std::optional<Move> bestMove(Position& position, int depth, SearchInfo& searchInfo, const std::optional<Move>& lastBest) {
         std::optional<Move> result;
         if (depth <= 0) return result; // no best move at depth <= 0
         Move bestMove;
@@ -53,7 +53,8 @@ namespace AlphaBeta
         std::vector<Capture> movesWithScores = captureOrdering(position, safeMoves);
         if (lastBest.has_value()) {
             auto it = std::find_if(movesWithScores.begin(), movesWithScores.end(), [&](const Capture& c) {
-                return (c.move.from.square == lastBest.value().from.square) && (c.move.to.square == lastBest.value().to.square); // find the lastBest in the movesWithScores
+                return (c.move.from.square == lastBest.value().from.square) && (c.move.to.square == lastBest.value().to.square)
+                        && c.move.promotion == lastBest.value().promotion; // find the lastBest in the movesWithScores
             });
             if (it != movesWithScores.end()) { // only if present in movesWithScores
                 std::rotate(movesWithScores.begin(), it, it + 1); // put it in the beginning
