@@ -8,10 +8,9 @@ namespace AlphaBeta
 {
 
     // gives back a sorted vector according to the score of each Move
-    std::vector<Capture> captureOrdering(Position& position, std::vector<Move> safeMoves) {
+    std::vector<Capture> captureOrdering(Position& position, const std::vector<Move>& safeMoves) {
         std::vector<Capture> captures;
         int captureScore;
-        int pieceValues[6] = {1, 3, 3, 5, 9, 10}; // p n b r q k
         Capture capture;
         for (Move move: safeMoves) // filter the captures
         {
