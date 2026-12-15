@@ -12,10 +12,10 @@ namespace AlphaBeta
         std::vector<Capture> captures;
         int captureScore;
         int pieceValues[6] = {1, 3, 3, 5, 9, 10}; // p n b r q k
+        Capture capture;
         for (Move move: safeMoves) // filter the captures
         {
             if (move.moveFlags == MoveFlags::EN_PASSANT || position.getBoard().is_occupied(move.to)) {
-                Capture capture;
                 capture.move = move;
                 Piece victim = position.getBoard().retrievePiece(move.to);
                 Piece attacker = position.getBoard().retrievePiece(move.from);
@@ -27,6 +27,10 @@ namespace AlphaBeta
                 }
                 captureScore = 10 * pieceValues[static_cast<int>(victim.type) - 1] - pieceValues[static_cast<int>(attacker.type) - 1];
                 capture.score = captureScore;
+                captures.push_back(capture);
+            } else {
+                capture.move = move;
+                capture.score = 0; // quiet move
                 captures.push_back(capture);
             }
         }
@@ -153,6 +157,9 @@ namespace AlphaBeta
 
         std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // get the safe moves from the current position
         std::vector<Capture> captures = captureOrdering(position, safeMoves); // get the sorted moves by score
+        std::sort(captures.begin(), captures.end(), [](Capture c) { // sort out the quiet moves
+            c.score != 0;
+        });
         for (Capture capture: captures)
         {
             std::optional<UndoInfo> undoInfo = position.makeMove(capture.move); // play the move
