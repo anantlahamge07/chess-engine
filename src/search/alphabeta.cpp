@@ -21,15 +21,18 @@ namespace AlphaBeta
                 if (move.moveFlags == MoveFlags::EN_PASSANT) { // en passant so the victim here is just pawn
                     captureScore = 10 * pieceValues[static_cast<int>(PieceType::PAWN) - 1] - pieceValues[static_cast<int>(attacker.type) - 1];
                     capture.score = captureScore;
+                    capture.isCapture = true;
                     captures.push_back(capture);
                     continue;
                 }
                 captureScore = 10 * pieceValues[static_cast<int>(victim.type) - 1] - pieceValues[static_cast<int>(attacker.type) - 1];
                 capture.score = captureScore;
+                capture.isCapture = true;
                 captures.push_back(capture);
             } else {
                 capture.move = move;
                 capture.score = 0; // quiet move
+                capture.isCapture = false;
                 captures.push_back(capture);
             }
         }
@@ -157,7 +160,7 @@ namespace AlphaBeta
         std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // get the safe moves from the current position
         std::vector<Capture> captures = captureOrdering(position, safeMoves); // get the sorted moves by score
         captures.erase(std::remove_if(captures.begin(), captures.end(), [](const Capture& c) { // sort out the quiet moves
-            return c.score == 0;
+            return !c.isCapture;
         }), captures.end());
         for (Capture capture: captures)
         {

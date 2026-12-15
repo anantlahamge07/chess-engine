@@ -71,6 +71,7 @@ struct Move {
 struct Capture {
     Move move;
     int score; // for MVV-LVA
+    bool isCapture; // to distinguish between quiet and captures
 };
 
 // for undoMove
