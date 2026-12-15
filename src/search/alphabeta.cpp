@@ -141,7 +141,7 @@ namespace AlphaBeta
                     captures.push_back(capture);
                     continue;
                 }
-                captureScore = 10 * pieceValues[static_cast<int>(victim.type)] - pieceValues[static_cast<int>(attacker.type)];
+                captureScore = 10 * pieceValues[static_cast<int>(victim.type) - 1] - pieceValues[static_cast<int>(attacker.type) - 1];
                 capture.score = captureScore;
                 captures.push_back(capture);
             }
