@@ -157,9 +157,9 @@ namespace AlphaBeta
 
         std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // get the safe moves from the current position
         std::vector<Capture> captures = captureOrdering(position, safeMoves); // get the sorted moves by score
-        std::sort(captures.begin(), captures.end(), [](Capture c) { // sort out the quiet moves
-            c.score != 0;
-        });
+        captures.erase(std::remove_if(captures.begin(), captures.end(), [](const Capture& c) { // sort out the quiet moves
+            return c.score == 0;
+        }), captures.end());
         for (Capture capture: captures)
         {
             std::optional<UndoInfo> undoInfo = position.makeMove(capture.move); // play the move
