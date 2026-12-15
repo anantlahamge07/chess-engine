@@ -7,6 +7,34 @@
 namespace AlphaBeta
 {
 
+    // gives back a sorted vector according to the score of each Move
+    std::vector<Capture> captureOrdering(Position& position, std::vector<Move> safeMoves) {
+        std::vector<Capture> captures;
+        int captureScore;
+        int pieceValues[6] = {1, 3, 3, 5, 9, 10}; // p n b r q k
+        for (Move move: safeMoves) // filter the captures
+        {
+            if (move.moveFlags == MoveFlags::EN_PASSANT || position.getBoard().is_occupied(move.to)) {
+                Capture capture;
+                capture.move = move;
+                Piece victim = position.getBoard().retrievePiece(move.to);
+                Piece attacker = position.getBoard().retrievePiece(move.from);
+                if (move.moveFlags == MoveFlags::EN_PASSANT) { // en passant so the victim here is just pawn
+                    captureScore = 10 * pieceValues[static_cast<int>(PieceType::PAWN) - 1] - pieceValues[static_cast<int>(attacker.type) - 1];
+                    capture.score = captureScore;
+                    captures.push_back(capture);
+                    continue;
+                }
+                captureScore = 10 * pieceValues[static_cast<int>(victim.type) - 1] - pieceValues[static_cast<int>(attacker.type) - 1];
+                capture.score = captureScore;
+                captures.push_back(capture);
+            }
+        }
+        std::sort(captures.begin(), captures.end(), [] (Capture c1, Capture c2) {
+            return c1.score > c2.score; // sort the vector for the most scored capture in the beginning
+        });
+        return captures;
+    }
     std::optional<Move> bestMove(Position& position, int depth, SearchInfo& searchInfo) {
         std::optional<Move> result;
         if (depth <= 0) return result; // no best move at depth <= 0
@@ -56,7 +84,6 @@ namespace AlphaBeta
         int64_t bestScore = -INF;
         int64_t score = 0;
         std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // get the safe moves from the current position
-
         // Note: two cases, where there are no legal moves
         // 1. when the king is in check, and has no place to move
         // 2. stalemate
@@ -75,17 +102,17 @@ namespace AlphaBeta
             }
             return 0;
         }
-        for (Move move: safeMoves) {
-            std::optional<UndoInfo> undoInfo = position.makeMove(move); // play the move
+        std::vector<Capture> captures = captureOrdering(position, safeMoves); // get the by score sorted moves (MVV-LVA)
+        for (Capture capture: captures) {
+            std::optional<UndoInfo> undoInfo = position.makeMove(capture.move); // play the move
             if (!undoInfo.has_value()) continue;
 
-            
             // Note: main idea of negamax:
             // my score = -(my opponent's best score after my move)
             score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -beta, -alpha));
             
             if (score >= beta) { // more than this would not be allowed by the opponent
-                position.undoMove(move, undoInfo.value()); // undo the move
+                position.undoMove(capture.move, undoInfo.value()); // undo the move
                 return beta;
             }
             if (score > alpha) {
@@ -94,7 +121,7 @@ namespace AlphaBeta
             if (score > bestScore) {
                 bestScore = score; // update the best score
             }
-            position.undoMove(move, undoInfo.value());
+            position.undoMove(capture.move, undoInfo.value());
             if (searchInfo.stopped) {
                 return 0;
             }
@@ -125,31 +152,7 @@ namespace AlphaBeta
         // Note: from now on, a capture only counts if it's better than not capturing
 
         std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // get the safe moves from the current position
-        std::vector<Capture> captures;
-        int captureScore;
-        int pieceValues[6] = {1, 3, 3, 5, 9, 10}; // p n b r q k
-        for (Move move: safeMoves) // filter the captures
-        {
-            if (move.moveFlags == MoveFlags::EN_PASSANT || position.getBoard().is_occupied(move.to)) {
-                Capture capture;
-                capture.move = move;
-                Piece victim = position.getBoard().retrievePiece(move.to);
-                Piece attacker = position.getBoard().retrievePiece(move.from);
-                if (move.moveFlags == MoveFlags::EN_PASSANT) { // en passant so the victim here is just pawn
-                    captureScore = 10 * pieceValues[static_cast<int>(PieceType::PAWN) - 1] - pieceValues[static_cast<int>(attacker.type) - 1];
-                    capture.score = captureScore;
-                    captures.push_back(capture);
-                    continue;
-                }
-                captureScore = 10 * pieceValues[static_cast<int>(victim.type) - 1] - pieceValues[static_cast<int>(attacker.type) - 1];
-                capture.score = captureScore;
-                captures.push_back(capture);
-            }
-        }
-
-        std::sort(captures.begin(), captures.end(), [] (Capture c1, Capture c2) {
-            return c1.score > c2.score; // sort the vector for the most scored capture in the beginning
-        });
+        std::vector<Capture> captures = captureOrdering(position, safeMoves); // get the sorted moves by score
         for (Capture capture: captures)
         {
             std::optional<UndoInfo> undoInfo = position.makeMove(capture.move); // play the move
