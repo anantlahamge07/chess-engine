@@ -78,7 +78,7 @@ int main(void)
             std::optional<Move> moveToPlay;
             while (depth++ <= 64)
             {
-                std::optional<Move> bestMove = AlphaBeta::bestMove(position, depth, searchInfo);
+                std::optional<Move> bestMove = AlphaBeta::bestMove(position, depth, searchInfo, moveToPlay);
                 if (!searchInfo.stopped) {
                     moveToPlay = bestMove;
                 }
@@ -87,7 +87,7 @@ int main(void)
                 }
             }
             
-            if (!moveToPlay.has_value()){ 
+            if (!moveToPlay.has_value()){
                 std::cout << "bestmove 0000" << std::endl;
                 continue;
             }

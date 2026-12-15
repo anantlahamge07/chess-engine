@@ -41,7 +41,7 @@ namespace AlphaBeta
         });
         return captures;
     }
-    std::optional<Move> bestMove(Position& position, int depth, SearchInfo& searchInfo) {
+    std::optional<Move> bestMove(Position& position, int depth, SearchInfo& searchInfo, std::optional<Move> lastBest) {
         std::optional<Move> result;
         if (depth <= 0) return result; // no best move at depth <= 0
         Move bestMove;
@@ -50,8 +50,15 @@ namespace AlphaBeta
         int64_t score = 0;
         std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // generate the safe moves from our move generator
         if (safeMoves.empty()) return result; // no safe moves present
-        for (Move move: safeMoves) {
-            std::optional<UndoInfo> undoInfo = position.makeMove(move); // make the move
+        std::vector<Capture> movesWithScores = captureOrdering(position, safeMoves);
+        if (lastBest.has_value()) {
+            Capture lastBestScored;
+            lastBestScored.move = lastBest.value();
+            lastBestScored.score = movesWithScores[0].score + 10; // so that it has the maximum score
+            movesWithScores.insert(movesWithScores.begin(), lastBestScored); // add at the beginning
+        }
+        for (Capture scoredMove: movesWithScores) {
+            std::optional<UndoInfo> undoInfo = position.makeMove(scoredMove.move); // make the move
             if (!undoInfo.has_value()) continue;
 
             // Note: here we take the negative again, because after makeMove the side has already been flipped
@@ -59,10 +66,10 @@ namespace AlphaBeta
             score = -(alphaBeta(position, depth - 1, 1, searchInfo, -beta, -alpha));
 
             if (score > alpha) { // update alpha and the best move
-                bestMove = move;
+                bestMove = scoredMove.move;
                 alpha = score;
             }
-            position.undoMove(move, undoInfo.value()); // undo the move
+            position.undoMove(scoredMove.move, undoInfo.value()); // undo the move
             if (searchInfo.stopped) { // this depth didn't finished
                 return std::nullopt;
             }

@@ -1,4 +1,5 @@
 #include "../../include/search/negamax.hpp"
+#include "../../include/search/alphabeta.hpp"
 #include "../../include/movegen/move_generator.hpp"
 #include "../../include/core/types.hpp"
 #include "../../include/eval/evaluate.hpp"
