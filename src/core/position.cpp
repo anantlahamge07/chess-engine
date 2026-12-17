@@ -335,16 +335,20 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
     undoInfo.castlingRights = this->castlingRights;
     undoInfo.enPassantSquare = this->enPassantSquare;
     undoInfo.halfMoveCount = this->halfMoveCount;
-    undoInfo.hash = this->computeHash();
-    
-    if (capturedPiece.type != PieceType::NONE) {
-        this->hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(capturedPiece.type) - 1][move.to.square];
-    }
+    undoInfo.hash = this->hash;
     
     bool isFriendPiece = capturedPiece.color == this->getSideToMove();
     if (this->board.is_occupied(move.to) && isFriendPiece) { // we cannot make move, if there's a friendly piece on the destination
         return std::nullopt;
     }
+    if (capturedPiece.type != PieceType::NONE) {
+        if (move.moveFlags == MoveFlags::EN_PASSANT) {
+            this->hash ^= Zobrist::pieceTT[static_cast<int>(capturedPiece.color)][static_cast<int>(capturedPiece.type) - 1][besidePawn.square];
+        } else {
+            this->hash ^= Zobrist::pieceTT[static_cast<int>(capturedPiece.color)][static_cast<int>(capturedPiece.type) - 1][move.to.square];
+        }
+    }
+    
     this->board.removePiece(move.from); // removing the piece from the previous position
     this->hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(piece.type) - 1][move.from.square];
     MoveFlags moveFlag = move.moveFlags;
@@ -380,9 +384,9 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
                 break;
             }
             // incremental updates for castle
-            this->hash ^= Zobrist::castleTT[move.to.square]; // the king
-            this->hash ^= Zobrist::castleTT[rookIndexFrom.square]; // the rook from
-            this->hash ^= Zobrist::castleTT[rookIndexTo.square]; // the rook to
+            this->hash ^= Zobrist::pieceTT[static_cast<int>(piece.color)][static_cast<int>(PieceType::KING)][move.to.square]; // the king
+            this->hash ^= Zobrist::pieceTT[static_cast<int>(piece.color)][static_cast<int>(PieceType::ROOK)][rookIndexFrom.square]; // the rook from
+            this->hash ^= Zobrist::pieceTT[static_cast<int>(piece.color)][static_cast<int>(PieceType::ROOK)][rookIndexTo.square]; // the rook to
             this->board.movePiece(rookIndexFrom, rookIndexTo); // move the rook 
             break;
     case MoveFlags::DOUBLE_PAWN_PUSH:
@@ -397,7 +401,7 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
         break;
 
     case MoveFlags::EN_PASSANT:
-        this->hash ^= Zobrist::enPassantTT[move.to.square];
+        this->hash ^= Zobrist::enPassantTT[(this->enPassantSquare.square % 8)];
         this->board.placePiece(piece, move.to); // capture the piece
         this->board.removePiece(besidePawn); // also remove the pawn beside it
         break;
@@ -413,6 +417,8 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
         this->board.placePiece(piece, move.to);
         break;
     }
+
+    // this->hash ^= Zobrist::castleTT[move.];
     // removing the rights for from and to both
     this->removeRights(move.from);
     this->removeRights(move.to);
@@ -426,10 +432,10 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
     if (this->sideToMove == Color::WHITE) {
         this->sideToMove = Color::BLACK;
     } else {
-        this->hash ^= Zobrist::colorTT[static_cast<int>(this->sideToMove)];
         this->fullMoveCount++; // incrementing fullMovecount if black played
         this->sideToMove = Color::WHITE;
     }
+    this->hash ^= Zobrist::colorTT[static_cast<int>(this->sideToMove)];
     std::optional<UndoInfo> res = undoInfo;
     return res;
 }
