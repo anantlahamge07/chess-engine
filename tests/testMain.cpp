@@ -4,7 +4,6 @@
 #include "test_helpers.hpp"
 #include "../include/core/zobrist.hpp"
 
-Zobrist::init(); // initialize the TT tables in the beginning
 void runMoveGenTests();
 void runFenTests();
 void runSpecialMoveTests();
@@ -21,6 +20,7 @@ void runAlphaBetaTests();
 void runEvalSmarterTests();
 
 int main() {
+    Zobrist::init(); // initialize the TT tables in the beginning
     std::cout << "--- move generator ---\n";
     runMoveGenTests();
     std::cout << "\n--- FEN ---\n";

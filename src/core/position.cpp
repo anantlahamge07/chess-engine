@@ -67,13 +67,13 @@ void Position::reset() {
     this->halfMoveCount = 0;
     this->sideToMove = Color::WHITE;
     this->board.setupInitialBoard();
-    this->computeHash();
+    this->hash = this->computeHash();
 }
 void Position::clearBoard() {
     this->enPassantSquare = NO_SQUARE;
     this->castlingRights = 0x00;
     this->board.clearBoard();
-    this->computeHash();
+    this->hash = this->computeHash();
 }
 void Position::placePiece(Piece piece, SquareIndex square) {
     this->board.placePiece(piece, square);
@@ -90,7 +90,7 @@ uint64_t Position::computeHash() {
         }
         Piece piece = this->board.retrievePiece(sq);
         if (this->board.is_occupied(sq)) {
-            hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(piece.type)][sq.square];
+            hash ^= Zobrist::pieceTT[static_cast<int>(piece.color)][static_cast<int>(piece.type) - 1][sq.square];
         }
     }
     if (this->sideToMove == Color::BLACK) {
@@ -98,6 +98,10 @@ uint64_t Position::computeHash() {
     }
     hash ^= Zobrist::castleTT[this->castlingRights]; // XOR the castling number
     return hash;
+}
+
+uint64_t Position::getHash() const {
+    return this->hash;
 }
 // valid char for a chess piece
 bool Position::isValidChar(const char c) { 
@@ -278,9 +282,8 @@ bool Position::fen(const std::string& position) {
         this->sideToMove = s;
         this->initialPosition = false;
         this->castlingRights = castlingR;
-        this->computeHash();
-        
-
+        this->hash = this->computeHash();
+    
         return true;
     } else {
         return false;
