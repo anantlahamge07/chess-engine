@@ -80,6 +80,7 @@ struct UndoInfo {
     uint8_t castlingRights;
     SquareIndex enPassantSquare;
     uint8_t halfMoveCount;
+    uint64_t hash;
     
 };
 

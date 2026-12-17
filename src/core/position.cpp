@@ -1,5 +1,6 @@
 #include "../../include/core/position.hpp"
 #include "../../include/core/board.hpp"
+#include "../../include/core/zobrist.hpp"
 #include "../../include/movegen/move_generator.hpp"
 
 
@@ -76,6 +77,10 @@ void Position::clearBoard() {
 }
 void Position::placePiece(Piece piece, SquareIndex square) {
     this->board.placePiece(piece, square);
+}
+// TODO: implement me
+uint64_t computeHash() {
+    return 0;
 }
 // valid char for a chess piece
 bool Position::isValidChar(const char c) { 
@@ -310,14 +315,20 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
     undoInfo.castlingRights = this->castlingRights;
     undoInfo.enPassantSquare = this->enPassantSquare;
     undoInfo.halfMoveCount = this->halfMoveCount;
-
+    undoInfo.hash = this->computeHash();
+    
+    if (capturedPiece.type != PieceType::NONE) {
+        this->hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(capturedPiece.type) - 1][move.to.square];
+    }
     
     bool isFriendPiece = capturedPiece.color == this->getSideToMove();
     if (this->board.is_occupied(move.to) && isFriendPiece) { // we cannot make move, if there's a friendly piece on the destination
         return std::nullopt;
     }
     this->board.removePiece(move.from); // removing the piece from the previous position
+    this->hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(piece.type) - 1][move.from.square];
     MoveFlags moveFlag = move.moveFlags;
+    this->hash ^= Zobrist::enPassantTT[this->enPassantSquare.square];
     this->enPassantSquare = NO_SQUARE;
     uint8_t square = move.to.square;
     SquareIndex rookIndexFrom;
@@ -348,19 +359,25 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
             default:
                 break;
             }
+            // incremental updates for castle
+            this->hash ^= Zobrist::castleTT[move.to.square]; // the king
+            this->hash ^= Zobrist::castleTT[rookIndexFrom.square]; // the rook from
+            this->hash ^= Zobrist::castleTT[rookIndexTo.square]; // the rook to
             this->board.movePiece(rookIndexFrom, rookIndexTo); // move the rook 
             break;
     case MoveFlags::DOUBLE_PAWN_PUSH:
+        this->hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(PieceType::PAWN) - 1][move.to.square];
         this->board.placePiece(piece, move.to);
         if (this->sideToMove == Color::WHITE) {
             this->enPassantSquare.square = move.from.square + 8; // for the white side
         } else {
             this->enPassantSquare.square = move.from.square - 8; // for the black side
-
         }
+        this->hash ^= Zobrist::enPassantTT[(this->enPassantSquare.square % 8)]; // XOR only the file
         break;
 
     case MoveFlags::EN_PASSANT:
+        this->hash ^= Zobrist::enPassantTT[move.to.square];
         this->board.placePiece(piece, move.to); // capture the piece
         this->board.removePiece(besidePawn); // also remove the pawn beside it
         break;
@@ -368,9 +385,11 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
         Piece promotion;
         promotion.color = this->sideToMove;
         promotion.type = move.promotion;
+        this->hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(promotion.type) - 1][move.to.square];
         this->board.placePiece(promotion, move.to); // promoting the pawn to the desired piece
         break;
     default: // normal move
+        this->hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(piece.type) - 1][move.to.square];
         this->board.placePiece(piece, move.to);
         break;
     }
@@ -387,6 +406,7 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
     if (this->sideToMove == Color::WHITE) {
         this->sideToMove = Color::BLACK;
     } else {
+        this->hash ^= Zobrist::colorTT[static_cast<int>(this->sideToMove)];
         this->fullMoveCount++; // incrementing fullMovecount if black played
         this->sideToMove = Color::WHITE;
     }
