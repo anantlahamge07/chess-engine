@@ -16,8 +16,10 @@ The project is built step by step: every layer (board, move generation, evaluati
 
 - **Board representation:** a 64-square array ("mailbox"), indexed a1 = 0, b1 = 1, ..., h8 = 63, plus the game state (side to move, castling rights as a 4-bit mask, en passant square, move counters).
 - **Move generation:** first all *pseudo-legal* moves are generated (moves that follow the piece rules but may leave the own king in check), using file/rank offsets with bounds checks so no move can wrap around the board edge. Then every move is made, the own king is checked for attacks, and the move is undone. Moves that leave the king in check are dropped. This make / check / undo approach handles pins, discovered checks and en passant pins automatically.
-- **Make / undo:** `makeMove` returns a small `UndoInfo` (captured piece, old castling rights, en passant square, halfmove clock), and `undoMove` uses it to restore the exact previous position. The search walks the tree with one `Position` object instead of copying positions.
+- **Make / undo:** `makeMove` returns a small `UndoInfo` (captured piece, old castling rights, en passant square, halfmove clock, Zobrist hash), and `undoMove` uses it to restore the exact previous position. The search walks the tree with one `Position` object instead of copying positions.
 - **Verified with perft:** perft counts every legal move sequence to a given depth. The counts match the published reference numbers for the starting position and the standard test positions (Kiwipete and positions 3–6), which is the standard proof that move generation is correct.
+
+- **Zobrist hashing:** every position has a 64-bit key. At startup, a fixed-seed `std::mt19937_64` fills tables with random numbers for every piece on every square, for black to move, for each of the 16 castling-rights combinations and for each en passant file. The key is the XOR of the numbers for everything in the position. Because XOR undoes itself, `makeMove` updates the key incrementally with a few XORs (piece out of `from`, into `to`, captured piece out, castling rook, castling rights, en passant file, side to move), and `undoMove` simply restores the saved key. The same position reached by different move orders gets the same key. Verified by comparing the incremental key with one computed from scratch after every make and undo in about 122,000 moves from the perft test positions.
 
 ### 2. Evaluation
 
@@ -35,10 +37,11 @@ The search decides which move to play. It is built in layers, each one adding st
 - **Iterative deepening with time management:** the engine searches depth 1, 2, 3, ... until its time budget runs out and plays the move from the last completed depth. The budget is about 1/30 of the remaining clock plus half the increment, minus a safety margin. The node counter checks the clock every 2048 nodes.
 - **Quiescence search:** at the end of the normal search, the engine doesn't evaluate a position in the middle of a capture sequence. It keeps searching captures until the position is quiet, with "stand pat" (not capturing) as the lower bound. This removes the *horizon effect*, where the engine thinks it won a piece because it can't see the recapture.
 - **Move ordering:** alpha-beta only cuts off quickly when good moves are searched first. Captures are ordered by **MVV-LVA** (Most Valuable Victim, Least Valuable Attacker: take the queen before the pawn, and with the pawn before the queen) in both the main search and quiescence. At the root, the **best move from the previous iteration** is searched first.
+- **Transposition table** (in progress): a hash table of search results indexed by the Zobrist key. Each 32-byte entry stores the full key (to detect two positions sharing a slot), the best move, the score, the search depth, a bound flag (exact, lower bound after a beta cutoff, upper bound when no move beat alpha) and the search generation. The size is set in megabytes and rounded down to a power of two, so the slot is just `key & (size - 1)`. An entry is replaced when the slot holds a different position, comes from an older search, or the new result is at least as deep. The table is cleared on `ucinewgame` and its generation advances on every `go`. The table itself is done and tested; probing and storing in the alpha-beta search and the hash move for move ordering are the next steps.
 
 ### 4. UCI and Lichess
 
-`main.cpp` runs the UCI loop: `uci`, `isready`, `ucinewgame`, `position startpos [moves ...]`, `go wtime ... btime ... winc ... binc ...` and `quit`. Every reply is flushed immediately, because through a pipe (as with lichess-bot) the GUI would otherwise wait forever. lichess-bot starts the engine and passes the moves between Lichess and the engine.
+`main.cpp` runs the UCI loop: `uci`, `isready`, `ucinewgame` (also clears the transposition table), `position startpos [moves ...]`, `go wtime ... btime ... winc ... binc ...` and `quit`. Every reply is flushed immediately, because through a pipe (as with lichess-bot) the GUI would otherwise wait forever. lichess-bot starts the engine and passes the moves between Lichess and the engine.
 
 ## Strength progress
 
@@ -64,7 +67,7 @@ Some context for these numbers:
 
 The order follows the expected Elo gain per amount of work:
 
-1. **Transposition table** with Zobrist hashing: caches search results so the same position isn't searched twice, and gives a "hash move" for move ordering at every node.
+1. **Transposition table** with Zobrist hashing: caches search results so the same position isn't searched twice, and gives a "hash move" for move ordering at every node. Zobrist hashing and the table are done; using them in the search (probe/store with mate-score adjustment) and the hash move ordering are next.
 2. **Repetition and 50-move-rule detection**, using the same Zobrist keys.
 3. **More move ordering:** killer moves and the history heuristic for quiet moves.
 4. **Pruning and reductions:** principal variation search (PVS), null-move pruning, late move reductions (LMR), aspiration windows, futility pruning, SEE.
@@ -128,11 +131,11 @@ Never commit `config.yml`: it contains the token. While the bot is running, `eng
 
 ```text
 include/ and src/
-  core/      types, squares, board (64-square array), position (board + game state, FEN, make/undo, attacks)
+  core/      types, squares, board (64-square array), position (board + game state, FEN, make/undo, attacks), Zobrist keys
   movegen/   pseudo-legal and legal move generation
   perft/     perft for verifying move generation
   eval/      material and PeSTO tapered evaluation
-  search/    negamax (reference) and alpha-beta with quiescence and move ordering
+  search/    negamax (reference), alpha-beta with quiescence and move ordering, transposition table
   uci/       move <-> text conversion for UCI
 main.cpp     UCI loop with iterative deepening and time management
 tests/       unit tests and the test runner
