@@ -34,3 +34,5 @@ class Table {
         Entry* probe(uint64_t key);
         void store(uint64_t key, uint64_t score, Move move, int8_t depth, uint8_t flag);
 };
+
+inline Table tt;

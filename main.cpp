@@ -4,6 +4,7 @@
 #include "include/core/zobrist.hpp"
 #include "include/search/negamax.hpp"
 #include "include/search/alphabeta.hpp"
+#include "include/search/tt.hpp"
 #include "include/uci/uci_helpers.hpp"
 #include <sstream>
 #include <optional>
@@ -15,7 +16,7 @@ int main(void)
 
     // initialise the TT tables
     Zobrist::init();
-    
+    tt.resize(64);
     Position position;
 
     std::string input;
@@ -37,6 +38,7 @@ int main(void)
             std::cout << "readyok" << std::endl;
         } else if (cmd == "ucinewgame") {
             position.reset(); // reset the position
+            tt.clear(); // clean the tt table
         } else if (cmd == "position") {
             std::string param;
             std::string skip;
@@ -53,6 +55,7 @@ int main(void)
             }
             
         }else if (cmd == "go"){
+            tt.newSearch();
             std::string param;
             SearchInfo searchInfo;
             searchInfo.startTime = std::chrono::steady_clock::now();
