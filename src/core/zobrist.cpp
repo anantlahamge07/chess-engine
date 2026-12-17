@@ -17,10 +17,7 @@ namespace Zobrist {
                 }
             }
         }
-        for (size_t i = 0; i < 2; i++)
-        {
-            colorTT[i] = mt();
-        }
+        colorTT = mt();
         for (size_t i = 0; i < 16; i++)
         {
             castleTT[i] = mt();

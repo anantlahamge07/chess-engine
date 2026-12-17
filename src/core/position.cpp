@@ -94,7 +94,7 @@ uint64_t Position::computeHash() {
         }
     }
     if (this->sideToMove == Color::BLACK) {
-        hash ^= Zobrist::colorTT[static_cast<int>(this->sideToMove)];
+        hash ^= Zobrist::colorTT;
     }
     hash ^= Zobrist::castleTT[this->castlingRights]; // XOR the castling number
     return hash;
@@ -431,7 +431,6 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
     } else {
         this->halfMoveCount++;
     }
-    this->hash ^= Zobrist::colorTT[static_cast<int>(this->sideToMove)];
     // flipping the side to move
     if (this->sideToMove == Color::WHITE) {
         this->sideToMove = Color::BLACK;
@@ -439,6 +438,7 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
         this->fullMoveCount++; // incrementing fullMovecount if black played
         this->sideToMove = Color::WHITE;
     }
+    this->hash ^= Zobrist::colorTT;
     std::optional<UndoInfo> res = undoInfo;
     return res;
 }
