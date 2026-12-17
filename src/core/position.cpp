@@ -66,11 +66,13 @@ void Position::reset() {
     this->halfMoveCount = 0;
     this->sideToMove = Color::WHITE;
     this->board.setupInitialBoard();
+    this->computeHash();
 }
 void Position::clearBoard() {
     this->enPassantSquare = NO_SQUARE;
     this->castlingRights = 0x00;
     this->board.clearBoard();
+    this->computeHash();
 }
 void Position::placePiece(Piece piece, SquareIndex square) {
     this->board.placePiece(piece, square);
@@ -254,15 +256,13 @@ bool Position::fen(const std::string& position) {
         this->sideToMove = s;
         this->initialPosition = false;
         this->castlingRights = castlingR;
+        this->computeHash();
         
 
         return true;
     } else {
         return false;
     }
-
-
-
 
 }
 void Position::removeRights(SquareIndex squareIndex) {

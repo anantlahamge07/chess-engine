@@ -2,7 +2,9 @@
 //  Build and run:  cmake --build build && ./build/tests
 
 #include "test_helpers.hpp"
+#include "../include/core/zobrist.hpp"
 
+Zobrist::init(); // initialize the TT tables in the beginning
 void runMoveGenTests();
 void runFenTests();
 void runSpecialMoveTests();

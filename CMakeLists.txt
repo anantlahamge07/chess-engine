@@ -18,6 +18,7 @@ add_library(engine
     src/search/negamax.cpp
     src/uci/uci_helpers.cpp
     src/search/alphabeta.cpp
+    src/core/zobrist.cpp
 )
 target_include_directories(engine PUBLIC include)
 target_compile_options(engine PRIVATE -Wall -Wextra)

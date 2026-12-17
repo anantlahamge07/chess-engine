@@ -1,6 +1,7 @@
 #include <string>
 #include <iostream>
 #include "include/core/position.hpp"
+#include "include/core/zobrist.hpp"
 #include "include/search/negamax.hpp"
 #include "include/search/alphabeta.hpp"
 #include "include/uci/uci_helpers.hpp"
@@ -11,6 +12,10 @@
 
 int main(void)
 {
+
+    // initialise the TT tables
+    Zobrist::init();
+    
     Position position;
 
     std::string input;

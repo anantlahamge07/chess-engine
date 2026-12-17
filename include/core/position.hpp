@@ -16,6 +16,7 @@ class Position {
         // this is important for the 50-move rule
         uint8_t halfMoveCount;
         uint32_t fullMoveCount;
+        uint64_t hash;
         
         // helpers
         void removeRights(SquareIndex squareIndex);
@@ -26,6 +27,7 @@ class Position {
 
         bool checkThreat(SquareIndex square, PieceType pieceType, Color color) const;
 
+        uint64_t computeHash();
         bool checkThreatHelper(SquareIndex square, std::span<const Offset> offsets, PieceType type, Color color, bool sliding) const;
 
     public:
@@ -34,8 +36,11 @@ class Position {
         void clearBoard();
         void placePiece(Piece piece, SquareIndex square);
         // all the getters
-        const Board& getBoard() const;
 
+        uint64_t getHash() const;
+
+        const Board& getBoard() const;
+        
         Color getSideToMove() const;
 
         SquareIndex getEnPassantSquare() const;
