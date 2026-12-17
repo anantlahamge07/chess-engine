@@ -19,6 +19,7 @@ add_library(engine
     src/uci/uci_helpers.cpp
     src/search/alphabeta.cpp
     src/core/zobrist.cpp
+    src/search/tt.cpp
 )
 target_include_directories(engine PUBLIC include)
 target_compile_options(engine PRIVATE -Wall -Wextra)
