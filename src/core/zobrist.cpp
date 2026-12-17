@@ -4,8 +4,7 @@
 namespace Zobrist {
 
     void init() {
-        std::mt19937 mt;
-
+        std::mt19937_64 mt;
         mt.seed(45218965);
 
         for (size_t i = 0; i < 2; i++)
@@ -16,15 +15,12 @@ namespace Zobrist {
                 {
                     pieceTT[i][j][k] = mt();
                 }
-                
             }
-            
         }
         for (size_t i = 0; i < 2; i++)
         {
             colorTT[i] = mt();
         }
-
         for (size_t i = 0; i < 16; i++)
         {
             castleTT[i] = mt();
