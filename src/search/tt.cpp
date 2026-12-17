@@ -1,5 +1,6 @@
 #include "../../include/search/tt.hpp"
 #include <bit> // for std::bit_floor
+#include <algorithm>
 
 void Table::resize(int megabytes) {
     size_t noOfEntries = ((size_t)megabytes * 1024 * 1024) / sizeof(Entry);
@@ -27,13 +28,14 @@ void Table::store(uint64_t key, int64_t score, Move move, int8_t depth, ScoreFla
     // find the slot first
     int slot = key & (this->entries.size() - 1);
     if (this->entries[slot].depth <= depth
-        && this->entries[slot].key != key
-        && this->generation != this->entries[slot].generation) {
+        || key != this->entries[slot].key
+        || this->generation != this->entries[slot].generation) {
         this->entries[slot].key = key;
         this->entries[slot].bestMove = move;
         this->entries[slot].score = score;
         this->entries[slot].depth = depth;
         this->entries[slot].flag = flag;
+        this->entries[slot].generation = this->generation;
     }
 
 }

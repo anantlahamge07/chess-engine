@@ -2,6 +2,11 @@
 #include <cstdint>
 #include "../core/types.hpp"
 #include <vector>
+enum class ScoreFlags: uint8_t {
+    EXACT,
+    UPPER,
+    LOWER
+};
 
 struct Entry {
     uint64_t key; // the full hashes
@@ -16,11 +21,6 @@ struct Entry {
     uint8_t generation;
 };
 
-enum class ScoreFlags: uint8_t {
-    EXACT,
-    UPPER,
-    LOWER
-};
 
 class Table {
 
