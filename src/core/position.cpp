@@ -79,8 +79,25 @@ void Position::placePiece(Piece piece, SquareIndex square) {
     this->board.placePiece(piece, square);
 }
 // TODO: implement me
-uint64_t computeHash() {
-    return 0;
+uint64_t Position::computeHash() {
+    uint64_t hash = 0;
+    for (size_t i = 0; i < 64; i++)
+    {
+        SquareIndex sq;
+        sq.square = i;
+        if (this->enPassantSquare.square == sq.square) {
+            hash ^= Zobrist::enPassantTT[(sq.square % 8)]; // XOR only the file number
+        }
+        Piece piece = this->board.retrievePiece(sq);
+        if (this->board.is_occupied(sq)) {
+            hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(piece.type)][sq.square];
+        }
+    }
+    if (this->sideToMove == Color::BLACK) {
+        hash ^= Zobrist::colorTT[static_cast<int>(this->sideToMove)];
+    }
+    hash ^= Zobrist::castleTT[this->castlingRights]; // XOR the castling number
+    return hash;
 }
 // valid char for a chess piece
 bool Position::isValidChar(const char c) { 
@@ -414,6 +431,8 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
     return res;
 }
 void Position::undoMove(Move move, UndoInfo undoInfo) {
+
+    this->hash = undoInfo.hash; // undo the hash
     // flipping the side to move first
     if (this->sideToMove == Color::WHITE) {
         this->sideToMove = Color::BLACK;
