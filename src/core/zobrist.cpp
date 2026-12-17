@@ -2,6 +2,7 @@
 #include <random>
 
 namespace Zobrist {
+
     void init() {
         std::mt19937 mt;
 
