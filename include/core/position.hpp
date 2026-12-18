@@ -39,7 +39,7 @@ class Position {
         void placePiece(Piece piece, SquareIndex square);
         // all the getters
 
-        std::vector<uint64_t> getHashHistory() const;
+        const std::vector<uint64_t>& getHashHistory() const;
         uint64_t getHash() const;
 
         const Board& getBoard() const;

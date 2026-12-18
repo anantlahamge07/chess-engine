@@ -9,7 +9,7 @@ Position::Position() {
     this->reset();
 }
 
-std::vector<uint64_t> Position::getHashHistory() const {
+const std::vector<uint64_t>& Position::getHashHistory() const {
     return this->hashHistory;
 }
 const Board& Position::getBoard() const {
@@ -72,6 +72,7 @@ void Position::reset() {
     this->board.setupInitialBoard();
     this->hash = this->computeHash();
     this->hashHistory.clear();
+    this->hashHistory.push_back(this->hash); // push the hash of the starting position
 }
 void Position::clearBoard() {
     this->enPassantSquare = NO_SQUARE;
@@ -288,6 +289,7 @@ bool Position::fen(const std::string& position) {
         this->castlingRights = castlingR;
         this->hash = this->computeHash();
         this->hashHistory.clear(); // clear the has history
+        this->hashHistory.push_back(this->hash); // push the hash of the starting position
     
         return true;
     } else {
