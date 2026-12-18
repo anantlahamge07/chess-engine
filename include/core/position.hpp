@@ -8,6 +8,8 @@
 class Position {
 
     private:
+
+        std::vector<uint64_t> hashHistory;
         bool initialPosition;
         uint8_t castlingRights;
         Board board;
@@ -37,6 +39,7 @@ class Position {
         void placePiece(Piece piece, SquareIndex square);
         // all the getters
 
+        std::vector<uint64_t> getHashHistory() cosnt;
         uint64_t getHash() const;
 
         const Board& getBoard() const;

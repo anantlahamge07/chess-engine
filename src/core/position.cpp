@@ -9,6 +9,9 @@ Position::Position() {
     this->reset();
 }
 
+std::vector<uint64_t> Position::getHashHistory() const {
+    return this->hashHistory;
+}
 const Board& Position::getBoard() const {
     return this->board;
 }
@@ -68,6 +71,7 @@ void Position::reset() {
     this->sideToMove = Color::WHITE;
     this->board.setupInitialBoard();
     this->hash = this->computeHash();
+    this->hashHistory.clear();
 }
 void Position::clearBoard() {
     this->enPassantSquare = NO_SQUARE;
@@ -283,6 +287,7 @@ bool Position::fen(const std::string& position) {
         this->initialPosition = false;
         this->castlingRights = castlingR;
         this->hash = this->computeHash();
+        this->hashHistory.clear(); // clear the has history
     
         return true;
     } else {
@@ -362,27 +367,27 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
     switch (moveFlag)
     {
         case MoveFlags::CASTLE:
-            this->board.placePiece(piece, move.to); // move the king to the destination
-            // TODO:: create a helper for this
-            switch (square)
-            {
+        this->board.placePiece(piece, move.to); // move the king to the destination
+        // TODO:: create a helper for this
+        switch (square)
+        {
             case 6: // right white rook
-                rookIndexFrom.square = square + 1; // rook from
-                rookIndexTo.square = square - 1; // rook destination
-                break;
+            rookIndexFrom.square = square + 1; // rook from
+            rookIndexTo.square = square - 1; // rook destination
+            break;
             case 2: // left white rook
-                rookIndexFrom.square = square - 2; // rook from
-                rookIndexTo.square = square + 1; // rook destination
-                break;
+            rookIndexFrom.square = square - 2; // rook from
+            rookIndexTo.square = square + 1; // rook destination
+            break;
             case 62: // right black rook
-                rookIndexFrom.square = square + 1; // rook from
-                rookIndexTo.square = square - 1; // rook destination
-                break;
+            rookIndexFrom.square = square + 1; // rook from
+            rookIndexTo.square = square - 1; // rook destination
+            break;
             case 58: // left black rook
-                rookIndexFrom.square = square - 2; // rook from
-                rookIndexTo.square = square + 1; // rook destination
+            rookIndexFrom.square = square - 2; // rook from
+            rookIndexTo.square = square + 1; // rook destination
                 break;
-            default:
+                default:
                 break;
             }
             // incremental updates for castle
@@ -391,35 +396,35 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
             this->hash ^= Zobrist::pieceTT[static_cast<int>(piece.color)][static_cast<int>(PieceType::ROOK) - 1][rookIndexTo.square]; // the rook to
             this->board.movePiece(rookIndexFrom, rookIndexTo); // move the rook 
             break;
-    case MoveFlags::DOUBLE_PAWN_PUSH:
-        this->hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(PieceType::PAWN) - 1][move.to.square];
-        this->board.placePiece(piece, move.to);
-        if (this->sideToMove == Color::WHITE) {
-            this->enPassantSquare.square = move.from.square + 8; // for the white side
-        } else {
-            this->enPassantSquare.square = move.from.square - 8; // for the black side
-        }
-        this->hash ^= Zobrist::enPassantTT[(move.from.square % 8)]; // XOR only the file
-        break;
-
-    case MoveFlags::EN_PASSANT:
-        this->hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(piece.type) - 1][move.to.square];
-        this->board.placePiece(piece, move.to); // capture the piece
-        this->board.removePiece(besidePawn); // also remove the pawn beside it
-        break;
-    case MoveFlags::PROMOTION:
+            case MoveFlags::DOUBLE_PAWN_PUSH:
+            this->hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(PieceType::PAWN) - 1][move.to.square];
+            this->board.placePiece(piece, move.to);
+            if (this->sideToMove == Color::WHITE) {
+                this->enPassantSquare.square = move.from.square + 8; // for the white side
+            } else {
+                this->enPassantSquare.square = move.from.square - 8; // for the black side
+            }
+            this->hash ^= Zobrist::enPassantTT[(move.from.square % 8)]; // XOR only the file
+            break;
+            
+            case MoveFlags::EN_PASSANT:
+            this->hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(piece.type) - 1][move.to.square];
+            this->board.placePiece(piece, move.to); // capture the piece
+            this->board.removePiece(besidePawn); // also remove the pawn beside it
+            break;
+            case MoveFlags::PROMOTION:
         Piece promotion;
         promotion.color = this->sideToMove;
         promotion.type = move.promotion;
         this->hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(promotion.type) - 1][move.to.square];
         this->board.placePiece(promotion, move.to); // promoting the pawn to the desired piece
         break;
-    default: // normal move
+        default: // normal move
         this->hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(piece.type) - 1][move.to.square];
         this->board.placePiece(piece, move.to);
         break;
     }
-
+    
     this->hash ^= Zobrist::castleTT[this->castlingRights]; // remove the old rights
     // removing the rights for from and to both
     this->removeRights(move.from);
@@ -439,11 +444,12 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
         this->sideToMove = Color::WHITE;
     }
     this->hash ^= Zobrist::colorTT;
+    this->hashHistory.push_back(this->hash); // put the current position's hash in the history
     std::optional<UndoInfo> res = undoInfo;
     return res;
 }
 void Position::undoMove(Move move, UndoInfo undoInfo) {
-
+    this->hashHistory.pop_back(); // pop the hash of the new position
     this->hash = undoInfo.hash; // undo the hash
     // flipping the side to move first
     if (this->sideToMove == Color::WHITE) {
@@ -458,7 +464,7 @@ void Position::undoMove(Move move, UndoInfo undoInfo) {
     this->castlingRights = undoInfo.castlingRights;
     this->enPassantSquare = undoInfo.enPassantSquare;
     this->halfMoveCount = undoInfo.halfMoveCount;
-
+    
     // put the board back
     Piece piece = this->board.retrievePiece(move.to);
     this->board.removePiece(move.to); // removing it from the to position
