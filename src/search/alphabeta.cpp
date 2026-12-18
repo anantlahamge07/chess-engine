@@ -52,6 +52,32 @@ namespace AlphaBeta
         std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // generate the safe moves from our move generator
         if (safeMoves.empty()) return result; // no safe moves present
         std::vector<Capture> movesWithScores = captureOrdering(position, safeMoves);
+
+        uint64_t hash = position.getHash(); // get the hash from the position
+        Entry* entry = tt.probe(hash);
+        uint64_t key;
+        int32_t scoreTT;
+        Move moveTT;
+        int8_t depthE;
+        ScoreFlags flag;
+        uint8_t generation;
+        bool hastTTMove = false;
+        if (entry) { // store everything in local variables, since recursive calls can overwrite values in the TT
+            hastTTMove = true;
+            scoreTT = entry->score;
+            moveTT = entry->bestMove;
+            flag = entry->flag;  
+        }
+        if (hastTTMove) {
+            auto it = std::find_if(movesWithScores.begin(), movesWithScores.end(), [&] (const Capture& c) { // search the captures for moveTT
+            return c.move.from.square == moveTT.from.square && c.move.to.square == moveTT.to.square
+            && c.move.promotion == moveTT.promotion;
+        });
+
+        if (it != movesWithScores.end()) { // found the move
+            std::rotate(movesWithScores.begin(), it, it + 1); // put it in beginning
+        }
+        }
         if (lastBest.has_value()) {
             auto it = std::find_if(movesWithScores.begin(), movesWithScores.end(), [&](const Capture& c) {
                 return (c.move.from.square == lastBest.value().from.square) && (c.move.to.square == lastBest.value().to.square)
@@ -74,14 +100,18 @@ namespace AlphaBeta
                 alpha = score;
             }
             position.undoMove(scoredMove.move, undoInfo.value()); // undo the move
-            if (searchInfo.stopped) { // this depth didn't finished
+            if (searchInfo.stopped) { // this depth didn't finish
                 return std::nullopt;
             }
+        }
+        if (!searchInfo.stopped) { // if the search was not stopped
+            tt.store(hash, tt.scoreToTT(alpha, 0), bestMove, depth, ScoreFlags::EXACT); // store the root position
         }
         result = bestMove;
         return result;
 
     }
+
     // Note: info abt the new params alpha and beta as compared to negamax
     // alpha: the minimum score that the side to move is already guaranteed (the lower bound)
     // beta: the maximum that the opponent allows (the upper bound)
@@ -148,6 +178,16 @@ namespace AlphaBeta
             return 0;
         }
         std::vector<Capture> captures = captureOrdering(position, safeMoves); // get the by score sorted moves (MVV-LVA)
+        if (hastTTMove) {
+            auto it = std::find_if(captures.begin(), captures.end(), [&] (const Capture& c) { // search the captures for moveTT
+                return c.move.from.square == moveTT.from.square && c.move.to.square == moveTT.to.square
+                && c.move.promotion == moveTT.promotion;
+            });
+
+            if (it != captures.end()) { // found the move
+                std::rotate(captures.begin(), it, it + 1); // put it in beginning
+            }
+        }
         int64_t previousAlpha = alpha;
         Move bestMove;
         for (Capture capture: captures) {
