@@ -10,7 +10,7 @@ enum class ScoreFlags: uint8_t {
 
 struct Entry {
     uint64_t key; // the full hashes
-    int64_t score; // the search result
+    int32_t score; // the search result
     Move bestMove; // the best move found here
     int8_t depth; // how deep this position was searched
     // What kind of score it is
@@ -34,7 +34,9 @@ class Table {
         void clear();
         void newSearch();
         Entry* probe(uint64_t key);
-        void store(uint64_t key, int64_t score, Move move, int8_t depth, ScoreFlags flag);
+        void store(uint64_t key, int32_t score, Move move, int8_t depth, ScoreFlags flag);
+        int64_t scoreToTT(int64_t score, int distance);
+        int64_t ttToScore(int64_t score, int distance);
 };
 
 inline Table tt;

@@ -24,7 +24,7 @@ Entry* Table::probe(uint64_t key) {
         return nullptr;
     }
 }
-void Table::store(uint64_t key, int64_t score, Move move, int8_t depth, ScoreFlags flag) {
+void Table::store(uint64_t key, int32_t score, Move move, int8_t depth, ScoreFlags flag) {
     // find the slot first
     int slot = key & (this->entries.size() - 1);
     if (this->entries[slot].depth <= depth
@@ -37,5 +37,10 @@ void Table::store(uint64_t key, int64_t score, Move move, int8_t depth, ScoreFla
         this->entries[slot].flag = flag;
         this->entries[slot].generation = this->generation;
     }
-
+}
+int64_t Table::ttToScore(int64_t score, int distance) {
+    return (score > 0) ? score - distance: score + distance;
+}
+int64_t Table::scoreToTT(int64_t score, int distance) {
+    return (score > 0) ? score + distance: score - distance;
 }
