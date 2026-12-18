@@ -100,8 +100,31 @@ namespace AlphaBeta
         }
         uint64_t hash = position.getHash(); // get the hash from the position
         Entry* entry = tt.probe(hash);
-        if (entry) {
-            
+        uint64_t key;
+        int32_t scoreTT;
+        Move moveTT;
+        int8_t depthE;
+        ScoreFlags flag;
+        uint8_t generation;
+        bool hastTTMove;
+        if (entry) { // store everything in local variables, since recursive calls can overwrite values in the TT
+            if (static_cast<int>(entry->depth) >= depth) {
+                uint64_t ttToScore = tt.ttToScore(scoreTT, distance);
+                if (entry->flag == ScoreFlags::EXACT) {
+                    return scoreTT;
+                } else if (entry->flag == ScoreFlags::LOWER && scoreTT >= beta) {
+                    return scoreTT;
+                } else if (entry->flag == ScoreFlags::UPPER && scoreTT <= alpha) {
+                    return scoreTT;
+                }
+            }
+            hastTTMove = true;
+            key = entry->key;
+            scoreTT = entry->score;
+            moveTT = entry->bestMove;
+            depthE = entry->depth;
+            flag = entry->flag;
+            generation = entry->generation;
         }
         int64_t bestScore = -INF;
         int64_t score = 0;
@@ -125,6 +148,8 @@ namespace AlphaBeta
             return 0;
         }
         std::vector<Capture> captures = captureOrdering(position, safeMoves); // get the by score sorted moves (MVV-LVA)
+        int64_t previousAlpha = alpha;
+        Move bestMove;
         for (Capture capture: captures) {
             std::optional<UndoInfo> undoInfo = position.makeMove(capture.move); // play the move
             if (!undoInfo.has_value()) continue;
@@ -135,18 +160,32 @@ namespace AlphaBeta
             
             if (score >= beta) { // more than this would not be allowed by the opponent (the cutoff)
                 position.undoMove(capture.move, undoInfo.value()); // undo the move
+                if (!searchInfo.stopped) {
+                    // the beta cutoff happened, so the real score is at least this
+                    // store in our tt
+                    tt.store(key, tt.scoreToTT(beta, distance), capture.move, depthE, ScoreFlags::LOWER);
+                }
                 return beta;
             }
             if (score > alpha) {
                 alpha = score;
             }
             if (score > bestScore) {
+                bestMove = capture.move; // update the best move
                 bestScore = score; // update the best score
             }
             position.undoMove(capture.move, undoInfo.value());
             if (searchInfo.stopped) {
                 return 0;
             }
+        }
+        if (searchInfo.stopped) {
+            return 0;
+        }
+        if (bestScore <= previousAlpha) {  // no move beat the original alpha, so the score is at most this
+            tt.store(key, tt.scoreToTT(bestScore, distance), bestMove, depth, ScoreFlags::UPPER);
+        } else {
+            tt.store(key, tt.scoreToTT(bestScore, distance), bestMove, depth, ScoreFlags::EXACT);
         }
         return bestScore;
     }

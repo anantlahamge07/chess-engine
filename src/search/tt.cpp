@@ -40,9 +40,9 @@ void Table::store(uint64_t key, int32_t score, Move move, int8_t depth, ScoreFla
 }
 
 // Note: anything above absolute value MATE - 1000 is a mate score
-int64_t Table::ttToScore(int64_t score, int distance) {
+uint64_t Table::ttToScore(int64_t score, int distance) {
     return (score > 0) ? score - distance: score + distance;
 }
-int64_t Table::scoreToTT(int64_t score, int distance) {
+uint64_t Table::scoreToTT(int64_t score, int distance) {
     return (score > 0) ? score + distance: score - distance;
 }
