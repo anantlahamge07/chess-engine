@@ -55,18 +55,11 @@ namespace AlphaBeta
 
         uint64_t hash = position.getHash(); // get the hash from the position
         Entry* entry = tt.probe(hash);
-        uint64_t key;
-        int32_t scoreTT;
         Move moveTT;
-        int8_t depthE;
-        ScoreFlags flag;
-        uint8_t generation;
         bool hastTTMove = false;
         if (entry) { // store everything in local variables, since recursive calls can overwrite values in the TT
             hastTTMove = true;
-            scoreTT = entry->score;
             moveTT = entry->bestMove;
-            flag = entry->flag;
         }
         if (lastBest.has_value()) {
             auto it = std::find_if(movesWithScores.begin(), movesWithScores.end(), [&](const Capture& c) {
@@ -130,21 +123,15 @@ namespace AlphaBeta
         }
         uint64_t hash = position.getHash(); // get the hash from the position
         Entry* entry = tt.probe(hash);
-        uint64_t key;
         int32_t scoreTT;
         Move moveTT;
-        int8_t depthE;
         ScoreFlags flag;
-        uint8_t generation;
         bool hastTTMove = false;
         if (entry) { // store everything in local variables, since recursive calls can overwrite values in the TT
             hastTTMove = true;
-            // key = entry->key;
             scoreTT = entry->score;
             moveTT = entry->bestMove;
-            // depthE = entry->depth;
             flag = entry->flag;
-            // generation = entry->generation;
             if (static_cast<int>(entry->depth) >= depth) {
                 int64_t ttToScore = tt.ttToScore(scoreTT, distance);
                 if (entry->flag == ScoreFlags::EXACT) {
