@@ -66,25 +66,25 @@ namespace AlphaBeta
             hastTTMove = true;
             scoreTT = entry->score;
             moveTT = entry->bestMove;
-            flag = entry->flag;  
+            flag = entry->flag;
+        }
+        if (lastBest.has_value()) {
+            auto it = std::find_if(movesWithScores.begin(), movesWithScores.end(), [&](const Capture& c) {
+                return (c.move.from.square == lastBest.value().from.square) && (c.move.to.square == lastBest.value().to.square)
+                && c.move.promotion == lastBest.value().promotion; // find the lastBest in the movesWithScores
+            });
+            if (it != movesWithScores.end()) { // only if present in movesWithScores
+                std::rotate(movesWithScores.begin(), it, it + 1); // put it in the beginning
+            }
         }
         if (hastTTMove) {
             auto it = std::find_if(movesWithScores.begin(), movesWithScores.end(), [&] (const Capture& c) { // search the captures for moveTT
             return c.move.from.square == moveTT.from.square && c.move.to.square == moveTT.to.square
             && c.move.promotion == moveTT.promotion;
-        });
-
-        if (it != movesWithScores.end()) { // found the move
-            std::rotate(movesWithScores.begin(), it, it + 1); // put it in beginning
-        }
-        }
-        if (lastBest.has_value()) {
-            auto it = std::find_if(movesWithScores.begin(), movesWithScores.end(), [&](const Capture& c) {
-                return (c.move.from.square == lastBest.value().from.square) && (c.move.to.square == lastBest.value().to.square)
-                        && c.move.promotion == lastBest.value().promotion; // find the lastBest in the movesWithScores
             });
-            if (it != movesWithScores.end()) { // only if present in movesWithScores
-                std::rotate(movesWithScores.begin(), it, it + 1); // put it in the beginning
+
+            if (it != movesWithScores.end()) { // found the move
+                std::rotate(movesWithScores.begin(), it, it + 1); // put it in beginning
             }
         }
         for (Capture scoredMove: movesWithScores) {
