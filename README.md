@@ -37,7 +37,10 @@ The search decides which move to play. It is built in layers, each one adding st
 - **Iterative deepening with time management:** the engine searches depth 1, 2, 3, ... until its time budget runs out and plays the move from the last completed depth. The budget is about 1/30 of the remaining clock plus half the increment, minus a safety margin. The node counter checks the clock every 2048 nodes.
 - **Quiescence search:** at the end of the normal search, the engine doesn't evaluate a position in the middle of a capture sequence. It keeps searching captures until the position is quiet, with "stand pat" (not capturing) as the lower bound. This removes the *horizon effect*, where the engine thinks it won a piece because it can't see the recapture.
 - **Move ordering:** alpha-beta only cuts off quickly when good moves are searched first. Captures are ordered by **MVV-LVA** (Most Valuable Victim, Least Valuable Attacker: take the queen before the pawn, and with the pawn before the queen) in both the main search and quiescence. At the root, the **best move from the previous iteration** is searched first.
-- **Transposition table** (in progress): a hash table of search results indexed by the Zobrist key. Each 32-byte entry stores the full key (to detect two positions sharing a slot), the best move, the score, the search depth, a bound flag (exact, lower bound after a beta cutoff, upper bound when no move beat alpha) and the search generation. The size is set in megabytes and rounded down to a power of two, so the slot is just `key & (size - 1)`. An entry is replaced when the slot holds a different position, comes from an older search, or the new result is at least as deep. The table is cleared on `ucinewgame` and its generation advances on every `go`. The table itself is done and tested; probing and storing in the alpha-beta search and the hash move for move ordering are the next steps.
+- **Transposition table:** a hash table of search results indexed by the Zobrist key. Each 32-byte entry stores the full key (to detect two positions sharing a slot), the best move, the score, the search depth, a bound flag (exact, lower bound after a beta cutoff, upper bound when no move beat alpha) and the search generation. The size is set in megabytes and rounded down to a power of two, so the slot is just `key & (size - 1)`. An entry is replaced when the slot holds a different position, comes from an older search, or the new result is at least as deep. The table is cleared on `ucinewgame` and its generation advances on every `go`.
+  - *In the search:* every alpha-beta node probes the table first. If the stored result was searched at least as deep, it is used directly: an exact score is returned, a lower bound returns if it is already ≥ beta, an upper bound if it is already ≤ alpha. After searching, the node stores its result as a lower bound (beta cutoff), an upper bound (no move beat the original alpha) or an exact score. Nothing is stored when the search was stopped by the clock. Mate scores are stored relative to the node instead of the root (and converted back when read), because the same position can occur at different distances from the root.
+  - *Hash move ordering:* the stored best move is searched first at every node and at the root, before the MVV-LVA order. This is where most of the gain comes from: in iterative-deepening searches to depth 6, the TT cut the nodes searched by 36–78% depending on the position (for example the start position 498k → 108k, a Queen's Gambit middlegame 3.53M → 1.25M), with the same chosen moves.
+- **Repetition detection:** `Position` keeps a history of the Zobrist keys of all positions in the game and on the current search line (`makeMove` pushes, `undoMove` pops, `reset`/`fen` start it with the initial position). If a node's key already appears earlier in the history, the search scores it as a draw (0). Like most engines, the search already treats the first repetition as a draw instead of waiting for the third. The winning side now avoids repeating, and the losing side steers into repetitions to save the game.
 
 ### 4. UCI and Lichess
 
@@ -55,20 +58,21 @@ Every version is kept as a binary and played against the previous one with [fast
 | v4 | Quiescence search (with MVV-LVA ordering inside it) | v4 vs v3 | 128 | 47 / 42 / 39 | +14 (small sample) |
 | v5 | MVV-LVA move ordering in the main alpha-beta search | v5 vs v4 | 60 | 26 / 8 / 26 | +108 ± 58 |
 | v6 | Previous best move first at the root | v6 vs v5 | in progress | | |
+| v8 | Transposition table (Zobrist hashing, hash move ordering) and repetition detection | v8 vs v6 | in progress | | |
 
 Some context for these numbers:
 
 - **v4 vs Stockfish 1500:** v4 played Stockfish limited with `UCI_LimitStrength` / `UCI_Elo 1500` at 60+0.6 and scored 53 wins, 39 losses and 8 draws (57%), roughly +50 Elo against that opponent.
 - **Why move ordering gained so much:** at a fixed depth, MVV-LVA ordering cut the nodes searched from 2,036,772 to about 40,000 on Kiwipete (depth 4, about 50× fewer), with exactly the same scores. The engine reaches about two plies deeper in the same time in tactical positions.
 - **Root ordering (v6)** reduced the total nodes of an iterative-deepening search to depth 6 by 19–70% depending on the position (for example Kiwipete 1.90M → 1.14M, position 4 706k → 211k).
-- **Many draws** in the v2 vs v1 match and later ones come from 3-fold repetition: the engine doesn't detect repetitions yet, so it can repeat moves even in a winning position.
+- **Many draws** in the v2 vs v1 match and later ones come from 3-fold repetition: up to v6 the engine doesn't detect repetitions, so it can repeat moves even in a winning position. v8 adds repetition detection.
 
 ## Roadmap
 
 The order follows the expected Elo gain per amount of work:
 
-1. **Transposition table** with Zobrist hashing: caches search results so the same position isn't searched twice, and gives a "hash move" for move ordering at every node. Zobrist hashing and the table are done; using them in the search (probe/store with mate-score adjustment) and the hash move ordering are next.
-2. **Repetition and 50-move-rule detection**, using the same Zobrist keys.
+1. ~~**Transposition table** with Zobrist hashing~~ (done in v8).
+2. ~~**Repetition detection**~~ (done in v8). Still to add: the **50-move rule**, and limiting the repetition check to the positions since the last capture or pawn move.
 3. **More move ordering:** killer moves and the history heuristic for quiet moves.
 4. **Pruning and reductions:** principal variation search (PVS), null-move pruning, late move reductions (LMR), aspiration windows, futility pruning, SEE.
 5. **Speed:** bitboards with magic bitboards for sliding pieces, and no vector allocations in move generation.
@@ -131,11 +135,11 @@ Never commit `config.yml`: it contains the token. While the bot is running, `eng
 
 ```text
 include/ and src/
-  core/      types, squares, board (64-square array), position (board + game state, FEN, make/undo, attacks), Zobrist keys
+  core/      types, squares, board (64-square array), position (board + game state, FEN, make/undo, attacks, key history), Zobrist keys
   movegen/   pseudo-legal and legal move generation
   perft/     perft for verifying move generation
   eval/      material and PeSTO tapered evaluation
-  search/    negamax (reference), alpha-beta with quiescence and move ordering, transposition table
+  search/    negamax (reference), alpha-beta with quiescence, move ordering, transposition table and repetition detection
   uci/       move <-> text conversion for UCI
 main.cpp     UCI loop with iterative deepening and time management
 tests/       unit tests and the test runner
