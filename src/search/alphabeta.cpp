@@ -116,12 +116,12 @@ namespace AlphaBeta
             flag = entry->flag;
             // generation = entry->generation;
             if (static_cast<int>(entry->depth) >= depth) {
-                uint64_t ttToScore = tt.ttToScore(scoreTT, distance);
+                int64_t ttToScore = tt.ttToScore(scoreTT, distance);
                 if (entry->flag == ScoreFlags::EXACT) {
                     return ttToScore;
-                } else if (entry->flag == ScoreFlags::LOWER && scoreTT >= beta) {
+                } else if (entry->flag == ScoreFlags::LOWER && ttToScore >= beta) {
                     return ttToScore;
-                } else if (entry->flag == ScoreFlags::UPPER && scoreTT <= alpha) {
+                } else if (entry->flag == ScoreFlags::UPPER && ttToScore <= alpha) {
                     return ttToScore;
                 }
             }
