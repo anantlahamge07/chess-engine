@@ -1,5 +1,6 @@
 #include "../../include/search/alphabeta.hpp"
 #include "../../include/search/negamax.hpp"
+#include "../../include/search/tt.hpp"
 #include "../../include/eval/evaluate.hpp"
 #include "../../include/movegen/move_generator.hpp"
 #include <algorithm> // for std::sort, std::find_if and std::rotate
@@ -96,6 +97,11 @@ namespace AlphaBeta
         }
         if (depth == 0) {
             return quiescence(position, distance, searchInfo, alpha, beta);
+        }
+        uint64_t hash = position.getHash(); // get the hash from the position
+        Entry* entry = tt.probe(hash);
+        if (entry) {
+            
         }
         int64_t bestScore = -INF;
         int64_t score = 0;

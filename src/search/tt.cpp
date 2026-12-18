@@ -38,6 +38,8 @@ void Table::store(uint64_t key, int32_t score, Move move, int8_t depth, ScoreFla
         this->entries[slot].generation = this->generation;
     }
 }
+
+// Note: anything above absolute value MATE - 1000 is a mate score
 int64_t Table::ttToScore(int64_t score, int distance) {
     return (score > 0) ? score - distance: score + distance;
 }
