@@ -58,7 +58,7 @@ Every version is kept as a binary and played against the previous one with [fast
 | v4 | Quiescence search (with MVV-LVA ordering inside it) | v4 vs v3 | 128 | 47 / 42 / 39 | +14 (small sample) |
 | v5 | MVV-LVA move ordering in the main alpha-beta search | v5 vs v4 | 60 | 26 / 8 / 26 | +108 ± 58 |
 | v6 | Previous best move first at the root | v6 vs v5 | in progress | | |
-| v8 | Transposition table (Zobrist hashing, hash move ordering) and repetition detection | v8 vs v6 | in progress | | |
+| v8 | Transposition table (Zobrist hashing, hash move ordering) and repetition detection | v8 vs v6 | 264 | 130 / 37 / 97 | +128 ± 31 |
 
 Some context for these numbers:
 
