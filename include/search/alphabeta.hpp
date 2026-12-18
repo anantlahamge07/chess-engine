@@ -2,7 +2,7 @@
 #include <cstdint>
 #include "../core/position.hpp"
 #include <optional>
- 
+
 
 namespace AlphaBeta
 {

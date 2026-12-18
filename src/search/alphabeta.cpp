@@ -106,25 +106,25 @@ namespace AlphaBeta
         int8_t depthE;
         ScoreFlags flag;
         uint8_t generation;
-        bool hastTTMove;
+        bool hastTTMove = false;
         if (entry) { // store everything in local variables, since recursive calls can overwrite values in the TT
+            hastTTMove = true;
+            // key = entry->key;
+            scoreTT = entry->score;
+            moveTT = entry->bestMove;
+            // depthE = entry->depth;
+            flag = entry->flag;
+            // generation = entry->generation;
             if (static_cast<int>(entry->depth) >= depth) {
                 uint64_t ttToScore = tt.ttToScore(scoreTT, distance);
                 if (entry->flag == ScoreFlags::EXACT) {
-                    return scoreTT;
+                    return ttToScore;
                 } else if (entry->flag == ScoreFlags::LOWER && scoreTT >= beta) {
-                    return scoreTT;
+                    return ttToScore;
                 } else if (entry->flag == ScoreFlags::UPPER && scoreTT <= alpha) {
-                    return scoreTT;
+                    return ttToScore;
                 }
             }
-            hastTTMove = true;
-            key = entry->key;
-            scoreTT = entry->score;
-            moveTT = entry->bestMove;
-            depthE = entry->depth;
-            flag = entry->flag;
-            generation = entry->generation;
         }
         int64_t bestScore = -INF;
         int64_t score = 0;
@@ -163,7 +163,7 @@ namespace AlphaBeta
                 if (!searchInfo.stopped) {
                     // the beta cutoff happened, so the real score is at least this
                     // store in our tt
-                    tt.store(key, tt.scoreToTT(beta, distance), capture.move, depthE, ScoreFlags::LOWER);
+                    tt.store(hash, tt.scoreToTT(beta, distance), capture.move, depth, ScoreFlags::LOWER);
                 }
                 return beta;
             }
@@ -183,9 +183,9 @@ namespace AlphaBeta
             return 0;
         }
         if (bestScore <= previousAlpha) {  // no move beat the original alpha, so the score is at most this
-            tt.store(key, tt.scoreToTT(bestScore, distance), bestMove, depth, ScoreFlags::UPPER);
+            tt.store(hash, tt.scoreToTT(bestScore, distance), bestMove, depth, ScoreFlags::UPPER);
         } else {
-            tt.store(key, tt.scoreToTT(bestScore, distance), bestMove, depth, ScoreFlags::EXACT);
+            tt.store(hash, tt.scoreToTT(bestScore, distance), bestMove, depth, ScoreFlags::EXACT);
         }
         return bestScore;
     }

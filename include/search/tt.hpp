@@ -35,8 +35,8 @@ class Table {
         void newSearch();
         Entry* probe(uint64_t key);
         void store(uint64_t key, int32_t score, Move move, int8_t depth, ScoreFlags flag);
-        uint64_t scoreToTT(int64_t score, int distance);
-        uint64_t ttToScore(int64_t score, int distance);
+        int64_t scoreToTT(int64_t score, int distance);
+        int64_t ttToScore(int64_t score, int distance);
 };
 
 inline Table tt;

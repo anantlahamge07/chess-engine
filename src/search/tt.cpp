@@ -1,6 +1,8 @@
 #include "../../include/search/tt.hpp"
+#include "../../include/search/alphabeta.hpp"
 #include <bit> // for std::bit_floor
 #include <algorithm>
+
 
 void Table::resize(int megabytes) {
     size_t noOfEntries = ((size_t)megabytes * 1024 * 1024) / sizeof(Entry);
@@ -40,9 +42,9 @@ void Table::store(uint64_t key, int32_t score, Move move, int8_t depth, ScoreFla
 }
 
 // Note: anything above absolute value MATE - 1000 is a mate score
-uint64_t Table::ttToScore(int64_t score, int distance) {
-    return (score > 0) ? score - distance: score + distance;
+int64_t Table::ttToScore(int64_t score, int distance) {
+    return (score > (AlphaBeta::MATE - 1000)) ? score - distance: score + distance;
 }
-uint64_t Table::scoreToTT(int64_t score, int distance) {
-    return (score > 0) ? score + distance: score - distance;
+int64_t Table::scoreToTT(int64_t score, int distance) {
+    return (score > (AlphaBeta::MATE - 1000)) ? score + distance: score - distance;
 }
