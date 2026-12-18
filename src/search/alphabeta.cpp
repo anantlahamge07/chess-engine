@@ -122,10 +122,10 @@ namespace AlphaBeta
             return quiescence(position, distance, searchInfo, alpha, beta);
         }
         uint64_t hash = position.getHash(); // get the hash from the position
-        auto it = std::find_if(position.getHashHistory().end() - 1, position.getHashHistory().begin(), [=] (uint64_t h) {
+        auto it = std::find_if(position.getHashHistory().begin(), position.getHashHistory().end() - 1, [=] (uint64_t h) {
             return h == hash;
         });
-        if (it != position.getHashHistory().end()) { // hash found in the history, indicating that the current position is a repetition
+        if (it != (position.getHashHistory().end() - 1)) { // hash found in the history, indicating that the current position is a repetition
             return 0; // draw
         }
         Entry* entry = tt.probe(hash);
