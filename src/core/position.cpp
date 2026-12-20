@@ -529,7 +529,7 @@ void Position::undoMove(Move move, UndoInfo undoInfo) {
     }
 }
 
-std::optional<UndoInfo> Position::makeNullMove(Move move) {
+std::optional<UndoInfo> Position::makeNullMove(void) {
     std::optional<UndoInfo> result;
     UndoInfo undoInfo;
 
@@ -552,8 +552,17 @@ std::optional<UndoInfo> Position::makeNullMove(Move move) {
     result = undoInfo;
     return result;
 }
-void Position::undoNullMove(Move move, UndoInfo undoInfo) {
-    return;
+void Position::undoNullMove(UndoInfo undoInfo) {
+    this->hashHistory.pop_back(); // pop the hash
+    this->hash ^= undoInfo.hash; // restore the hash
+
+    // flip the side back
+    if (this->sideToMove == Color::WHITE) {
+        this->sideToMove = Color::BLACK;
+    } else {
+        this->sideToMove = Color::WHITE;
+    }
+    this->enPassantSquare = undoInfo.enPassantSquare; // restore the enPassant square
 }
 // helper for checkThreat
 bool Position::checkThreatHelper(SquareIndex square, std::span<const Offset> offsets, PieceType type, Color color, bool sliding) const {

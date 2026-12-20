@@ -74,8 +74,8 @@ class Position {
         std::optional<UndoInfo> makeMove(Move move);
 
         // for null move pruning
-        std::optional<UndoInfo> makeNullMove(Move move);
-        void undoNullMove(Move move, UndoInfo undoInfo);
+        std::optional<UndoInfo> makeNullMove(void);
+        void undoNullMove(UndoInfo undoInfo);
 
         void undoMove(Move move, UndoInfo undoInfo);
         
