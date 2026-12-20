@@ -166,36 +166,38 @@ namespace AlphaBeta
         }
         int64_t bestScore = -INF;
         int64_t score = 0;
-        bool hasAtleast = false;
-        // check whether the side to move has at other pieces than just pawns and king
-        for (size_t i = 0; i < 64; i++)
-        {
-            SquareIndex sq;
-            sq.square = i;
-            Piece piece = position.getBoard().retrievePiece(sq);
-            if (piece.color != position.getSideToMove()) continue;
-            if (piece.type != PieceType::KING
-            || piece.type != PieceType::PAWN) {
-                hasAtleast = true;
-                break;
-            }
-        }
         
         bool isNull = nullAllowed &&
                     depth >= 3 &&
                     beta - alpha == 1 && // not a PV node
                     evaluation::evalSmarter(position) >= beta && 
-                    !position.isInCheck() && // side to move is not in check
-                    hasAtleast; // the side to more pieces than just pawns and king
+                    !position.isInCheck(); // side to move is not in check
         if (isNull) {
-            std::optional<UndoInfo> undoInfo = position.makeNullMove();
-            score = -(alphaBeta(position, depth - 1 - R, distance + 1, searchInfo, -beta, -beta + 1, false));
-            position.undoNullMove(undoInfo.value());
-            if (searchInfo.stopped) {
-                return 0;
+            bool hasAtleast = false;
+            // check whether the side to move has at other pieces than just pawns and king
+            for (size_t i = 0; i < 64; i++)
+            {
+                SquareIndex sq;
+                sq.square = i;
+                Piece piece = position.getBoard().retrievePiece(sq);
+                if (piece.color != position.getSideToMove()) continue;
+                if (piece.type != PieceType::KING
+                && piece.type != PieceType::PAWN
+                && piece.type != PieceType::NONE) {
+                    hasAtleast = true;
+                    break;
+                }
             }
-            if (score >= beta) {
-                return beta;
+            if (hasAtleast) {
+                std::optional<UndoInfo> undoInfo = position.makeNullMove();
+                score = -(alphaBeta(position, depth - 1 - R, distance + 1, searchInfo, -beta, -beta + 1, false));
+                position.undoNullMove(undoInfo.value());
+                if (searchInfo.stopped) {
+                    return 0;
+                }
+                if (score >= beta) {
+                    return beta;
+                }
             }
 
         }

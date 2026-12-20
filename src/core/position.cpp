@@ -553,7 +553,7 @@ std::optional<UndoInfo> Position::makeNullMove(void) {
 }
 void Position::undoNullMove(UndoInfo undoInfo) {
     this->hashHistory.pop_back(); // pop the hash
-    this->hash ^= undoInfo.hash; // restore the hash
+    this->hash = undoInfo.hash; // restore the hash
 
     // flip the side back
     if (this->sideToMove == Color::WHITE) {
