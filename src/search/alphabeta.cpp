@@ -183,14 +183,28 @@ namespace AlphaBeta
         }
         int64_t previousAlpha = alpha;
         Move bestMove;
+        bool isFirst = false; // for PVS (principal variation search)
+        uint8_t i = 0;
         for (Capture capture: captures) {
             std::optional<UndoInfo> undoInfo = position.makeMove(capture.move); // play the move
+            if (i == 0) {
+                i++;
+                isFirst = true;
+            }
             if (!undoInfo.has_value()) continue;
 
-            // Note: main idea of negamax:
-            // my score = -(my opponent's best score after my move)
-            score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -beta, -alpha));
-            
+            if (isFirst) { // search full window for the first move (PVS)
+                // Note: main idea of negamax:
+                // my score = -(my opponent's best score after my move)
+                score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -beta, -alpha));
+            } else { // search only with (alpha, alpha +1)
+                score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -alpha - 1, -alpha));
+                if (score <= alpha) { // the move is worse
+                    continue;
+                } else if (score < beta) { // the move is better than expected
+                    score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -beta, -alpha));
+                }
+            }
             if (score >= beta) { // more than this would not be allowed by the opponent (the cutoff)
                 position.undoMove(capture.move, undoInfo.value()); // undo the move
                 if (!searchInfo.stopped) {
