@@ -91,6 +91,7 @@ namespace AlphaBeta
             if (!undoInfo.has_value()) continue;
 
             if (isFirst) { // just the first move
+                isFirst = false;
                 // Note: here we take the negative again, because after makeMove the side has already been flipped
                 // so negamax returns the score for the opponent
                 score = -(alphaBeta(position, depth - 1, 1, searchInfo, -beta, -alpha));
@@ -98,6 +99,7 @@ namespace AlphaBeta
             } else {
                 score = -(alphaBeta(position, depth - 1, 1, searchInfo, -alpha - 1, -alpha));
                 if (score <= alpha) { // the move is worse so skip it
+                    position.undoMove(scoredMove.move, undoInfo.value()); // undo the move
                     continue;
                 } else if (score < beta) { // the prediction was wrong to search it with full window
                     score = -(alphaBeta(position, depth - 1, 1, searchInfo, -beta, -alpha));
@@ -210,12 +212,14 @@ namespace AlphaBeta
             if (!undoInfo.has_value()) continue;
 
             if (isFirst) { // search full window for the first move (PVS)
+                isFirst = false;
                 // Note: main idea of negamax:
                 // my score = -(my opponent's best score after my move)
                 score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -beta, -alpha));
             } else { // search only with (alpha, alpha +1)
                 score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -alpha - 1, -alpha));
                 if (score <= alpha) { // the move is worse
+                    position.undoMove(capture.move, undoInfo.value()); // undo the move
                     continue;
                 } else if (score < beta) { // the move is better than expected
                     score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -beta, -alpha));
