@@ -98,7 +98,7 @@ namespace AlphaBeta
                 
             } else {
                 score = -(alphaBeta(position, depth - 1, 1, searchInfo, -alpha - 1, -alpha));
-                if (score < beta && score < alpha) { // the prediction was wrong so search it with full window
+                if (score < beta && score > alpha) { // the prediction was wrong so search it with full window
                     score = -(alphaBeta(position, depth - 1, 1, searchInfo, -beta, -alpha));
                 }
             }
@@ -215,7 +215,7 @@ namespace AlphaBeta
                 score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -beta, -alpha));
             } else { // search only with (alpha, alpha +1)
                 score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -alpha - 1, -alpha));
-                if (score < beta && score < alpha) { // the move is better than expected
+                if (score < beta && score > alpha) { // the move is better than expected
                     score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -beta, -alpha));
                 }
             }
