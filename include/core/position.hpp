@@ -79,7 +79,7 @@ class Position {
 
         void undoMove(Move move, UndoInfo undoInfo);
         
-
+        bool isInCheck(void);
 
 
         bool isSquareAttacked(SquareIndex square, Color color) const;

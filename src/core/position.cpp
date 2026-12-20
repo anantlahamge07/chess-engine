@@ -83,7 +83,6 @@ void Position::clearBoard() {
 void Position::placePiece(Piece piece, SquareIndex square) {
     this->board.placePiece(piece, square);
 }
-// TODO: implement me
 uint64_t Position::computeHash() {
     uint64_t hash = 0;
     for (size_t i = 0; i < 64; i++)
@@ -599,6 +598,21 @@ bool Position::checkThreatHelper(SquareIndex square, std::span<const Offset> off
     return false;
 }
 
+bool Position::isInCheck() {
+    std::vector<std::optional<SquareIndex>> kingSquares = this->getBoard().getKingSquares(); // get the squares of the king
+    Color sideToMove = this->getSideToMove();
+    Color enemyColor = this->getSideToMove() == Color::WHITE ? Color::BLACK : Color::WHITE;
+    for (std::optional<SquareIndex> square: kingSquares) {
+        if (!square.has_value()) continue;
+        Piece piece = this->getBoard().retrievePiece(square.value());
+        if (piece.color == sideToMove) { // the side to move's king
+            if (this->isSquareAttacked(square.value(), enemyColor)) { // side to move has lost
+                return true;
+            }
+        }
+    }
+    return false;
+}
 // helper for isSquareAttacked
 bool Position::checkThreat(SquareIndex square, PieceType pieceType, Color color) const {
     bool threat = false;

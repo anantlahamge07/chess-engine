@@ -123,7 +123,7 @@ namespace AlphaBeta
     // Note: info abt the new params alpha and beta as compared to negamax
     // alpha: the minimum score that the side to move is already guaranteed (the lower bound)
     // beta: the maximum that the opponent allows (the upper bound)
-    int64_t alphaBeta(Position& position, int depth, int distance, SearchInfo& searchInfo, int64_t alpha, int64_t beta) {
+    int64_t alphaBeta(Position& position, int depth, int distance, SearchInfo& searchInfo, int64_t alpha, int64_t beta, bool nullAllowed) {
         searchInfo.counter++; // increment the counter
         if (searchInfo.counter % 2048 == 0) {
             if (negamax::elapsedTime(searchInfo) >= searchInfo.timeBudget) {
@@ -166,22 +166,46 @@ namespace AlphaBeta
         }
         int64_t bestScore = -INF;
         int64_t score = 0;
+        bool hasAtleast = false;
+        // check whether the side to move has at other pieces than just pawns and king
+        for (size_t i = 0; i < 64; i++)
+        {
+            SquareIndex sq;
+            sq.square = i;
+            Piece piece = position.getBoard().retrievePiece(sq);
+            if (piece.color != position.getSideToMove()) continue;
+            if (piece.type != PieceType::KING
+            || piece.type != PieceType::PAWN) {
+                hasAtleast = true;
+                break;
+            }
+        }
+        
+        bool isNull = nullAllowed &&
+                    depth >= 3 &&
+                    beta - alpha == 1 && // not a PV node
+                    evaluation::evalSmarter(position) >= beta && 
+                    !position.isInCheck() && // side to move is not in check
+                    hasAtleast; // the side to more pieces than just pawns and king
+        if (isNull) {
+            std::optional<UndoInfo> undoInfo = position.makeNullMove();
+            score = -(alphaBeta(position, depth - 1 - R, distance + 1, searchInfo, -beta, -beta + 1, false));
+            position.undoNullMove(undoInfo.value());
+            if (searchInfo.stopped) {
+                return 0;
+            }
+            if (score >= beta) {
+                return beta;
+            }
+
+        }
         std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // get the safe moves from the current position
         // Note: two cases, where there are no legal moves
         // 1. when the king is in check, and has no place to move
         // 2. stalemate
         if (safeMoves.empty()) {
-            std::vector<std::optional<SquareIndex>> kingSquares = position.getBoard().getKingSquares(); // get the squares of the king
-            Color sideToMove = position.getSideToMove();
-            Color enemyColor = position.getSideToMove() == Color::WHITE ? Color::BLACK : Color::WHITE;
-            for (std::optional<SquareIndex> square: kingSquares) {
-                if (!square.has_value()) continue;
-                Piece piece = position.getBoard().retrievePiece(square.value());
-                if (piece.color == sideToMove) { // the side to move's king
-                    if (position.isSquareAttacked(square.value(), enemyColor)) { // side to move has lost
-                        return -(MATE - distance);
-                    }
-                }
+            if (position.isInCheck()) {
+                return -(MATE - distance);
             }
             return 0;
         }

@@ -8,9 +8,10 @@ namespace AlphaBeta
 {
     constexpr int INF = 1000000;
     constexpr int MATE = 100000;
+    constexpr int R = 2; // for Null move pruning
     constexpr int pieceValues[6] = {1, 3, 3, 5, 9, 10}; // p n b r q k
     std::optional<Move> bestMove(Position& position, int depth, SearchInfo& searchInfo, const std::optional<Move>& lastBest = std::nullopt);
     std::vector<Capture> captureOrdering(Position& position, const std::vector<Move>& safeMoves);
-    int64_t alphaBeta(Position& position, int depth, int distance, SearchInfo& searchInfo, int64_t alpha, int64_t beta);
+    int64_t alphaBeta(Position& position, int depth, int distance, SearchInfo& searchInfo, int64_t alpha, int64_t beta, bool nullAllowed = true);
     int64_t quiescence(Position& position, int distance, SearchInfo& searchInfo, int64_t alpha, int64_t beta);
 }
