@@ -80,13 +80,29 @@ namespace AlphaBeta
                 std::rotate(movesWithScores.begin(), it, it + 1); // put it in beginning
             }
         }
+        uint8_t i = 0;
+        bool isFirst = false;
         for (Capture scoredMove: movesWithScores) {
+            if (i == 0) {
+                i++;
+                isFirst = true;
+            }
             std::optional<UndoInfo> undoInfo = position.makeMove(scoredMove.move); // make the move
             if (!undoInfo.has_value()) continue;
 
-            // Note: here we take the negative again, because after makeMove the side has already been flipped
-            // so negamax returns the score for the opponent
-            score = -(alphaBeta(position, depth - 1, 1, searchInfo, -beta, -alpha));
+            if (isFirst) { // just the first move
+                // Note: here we take the negative again, because after makeMove the side has already been flipped
+                // so negamax returns the score for the opponent
+                score = -(alphaBeta(position, depth - 1, 1, searchInfo, -beta, -alpha));
+                
+            } else {
+                score = -(alphaBeta(position, depth - 1, 1, searchInfo, -alpha - 1, -alpha));
+                if (score <= alpha) { // the move is worse so skip it
+                    continue;
+                } else if (score < beta) { // the prediction was wrong to search it with full window
+                    score = -(alphaBeta(position, depth - 1, 1, searchInfo, -beta, -alpha));
+                }
+            }
 
             if (score > alpha) { // update alpha and the best move
                 bestMove = scoredMove.move;
