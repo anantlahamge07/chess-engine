@@ -529,6 +529,32 @@ void Position::undoMove(Move move, UndoInfo undoInfo) {
     }
 }
 
+std::optional<UndoInfo> Position::makeNullMove(Move move) {
+    std::optional<UndoInfo> result;
+    UndoInfo undoInfo;
+
+    // store what will change
+    undoInfo.enPassantSquare = this->enPassantSquare; // the old enPassant square
+    undoInfo.hash = this->getHash(); // the old hash
+    
+    if (this->enPassantSquare.square != NO_SQUARE.square) {
+        this->hash ^= Zobrist::enPassantTT[this->enPassantSquare.square % 8]; // XOR the file if en passant square
+        this->enPassantSquare = NO_SQUARE; // set it to NO_SQUARE
+    }
+     // flip the side to move
+    if (this->sideToMove == Color::WHITE) {
+        this->sideToMove = Color::BLACK;
+    } else {
+        this->sideToMove = Color::WHITE;
+    }
+    this->hash ^= Zobrist::colorTT; // XOR the side to move
+    this->hashHistory.push_back(this->hash);
+    result = undoInfo;
+    return result;
+}
+void Position::undoNullMove(Move move, UndoInfo undoInfo) {
+    return;
+}
 // helper for checkThreat
 bool Position::checkThreatHelper(SquareIndex square, std::span<const Offset> offsets, PieceType type, Color color, bool sliding) const {
     for (const Offset offset: offsets)

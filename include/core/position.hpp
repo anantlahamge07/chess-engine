@@ -73,7 +73,14 @@ class Position {
 
         std::optional<UndoInfo> makeMove(Move move);
 
+        // for null move pruning
+        std::optional<UndoInfo> makeNullMove(Move move);
+        void undoNullMove(Move move, UndoInfo undoInfo);
+
         void undoMove(Move move, UndoInfo undoInfo);
+        
+
+
 
         bool isSquareAttacked(SquareIndex square, Color color) const;
 
