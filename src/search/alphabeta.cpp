@@ -280,7 +280,8 @@ namespace AlphaBeta
                     int tempDepth = depth;
                     if (j >= 64) {
                         j = 63; // clamp j
-                    } else if(tempDepth >= 64) {
+                    }
+                    if(tempDepth >= 64) {
                         tempDepth = 63;
                     }
                     r = logValues[tempDepth][j]; // lookup the value in the table

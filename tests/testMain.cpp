@@ -25,6 +25,7 @@ void runNullMoveTests();
 int main() {
     Zobrist::init(); // initialize the Zobrist keys in the beginning
     tt.resize(16);   // the search probes the transposition table, so it needs a size (main.cpp does the same)
+    AlphaBeta::computeLogValues(); // fillup the log values
     std::cout << "--- move generator ---\n";
     runMoveGenTests();
     std::cout << "\n--- FEN ---\n";
