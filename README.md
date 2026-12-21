@@ -17,6 +17,7 @@ The project is built step by step: every layer (board, move generation, evaluati
 - **Board representation:** a 64-square array ("mailbox"), indexed a1 = 0, b1 = 1, ..., h8 = 63, plus the game state (side to move, castling rights as a 4-bit mask, en passant square, move counters).
 - **Move generation:** first all *pseudo-legal* moves are generated (moves that follow the piece rules but may leave the own king in check), using file/rank offsets with bounds checks so no move can wrap around the board edge. Then every move is made, the own king is checked for attacks, and the move is undone. Moves that leave the king in check are dropped. This make / check / undo approach handles pins, discovered checks and en passant pins automatically.
 - **Make / undo:** `makeMove` returns a small `UndoInfo` (captured piece, old castling rights, en passant square, halfmove clock, Zobrist hash), and `undoMove` uses it to restore the exact previous position. The search walks the tree with one `Position` object instead of copying positions.
+- **Null move:** `makeNullMove` passes the turn without moving a piece (side to move flips, en passant square cleared, hash and key history updated), and `undoNullMove` restores the position exactly. It is only used by null-move pruning in the search.
 - **Verified with perft:** perft counts every legal move sequence to a given depth. The counts match the published reference numbers for the starting position and the standard test positions (Kiwipete and positions 3–6), which is the standard proof that move generation is correct.
 
 - **Zobrist hashing:** every position has a 64-bit key. At startup, a fixed-seed `std::mt19937_64` fills tables with random numbers for every piece on every square, for black to move, for each of the 16 castling-rights combinations and for each en passant file. The key is the XOR of the numbers for everything in the position. Because XOR undoes itself, `makeMove` updates the key incrementally with a few XORs (piece out of `from`, into `to`, captured piece out, castling rook, castling rights, en passant file, side to move), and `undoMove` simply restores the saved key. The same position reached by different move orders gets the same key. Verified by comparing the incremental key with one computed from scratch after every make and undo in about 122,000 moves from the perft test positions.
@@ -36,10 +37,18 @@ The search decides which move to play. It is built in layers, each one adding st
 - **Alpha-beta:** the same result as negamax, but with a window (alpha, beta). As soon as a move proves the opponent would never allow a position, the remaining moves there are skipped (a *cutoff*). In the best case this searches roughly the square root of the nodes negamax needs.
 - **Iterative deepening with time management:** the engine searches depth 1, 2, 3, ... until its time budget runs out and plays the move from the last completed depth. The budget is about 1/30 of the remaining clock plus half the increment, minus a safety margin. The node counter checks the clock every 2048 nodes.
 - **Quiescence search:** at the end of the normal search, the engine doesn't evaluate a position in the middle of a capture sequence. It keeps searching captures until the position is quiet, with "stand pat" (not capturing) as the lower bound. This removes the *horizon effect*, where the engine thinks it won a piece because it can't see the recapture.
-- **Move ordering:** alpha-beta only cuts off quickly when good moves are searched first. Captures are ordered by **MVV-LVA** (Most Valuable Victim, Least Valuable Attacker: take the queen before the pawn, and with the pawn before the queen) in both the main search and quiescence. At the root, the **best move from the previous iteration** is searched first.
+- **Move ordering:** alpha-beta only cuts off quickly when good moves are searched first. The order at every node is:
+  1. the **hash move** from the transposition table (see below),
+  2. captures by **MVV-LVA** (Most Valuable Victim, Least Valuable Attacker: take the queen before the pawn, and with the pawn before the queen),
+  3. the two **killer moves** for this ply: quiet moves that recently caused a beta cutoff at the same distance from the root, because a move that refutes one position often refutes its siblings too,
+  4. the remaining quiet moves by their **history score**: every quiet move that causes a beta cutoff earns `depth × depth` points in a table indexed by side, from-square and to-square, so moves that keep working anywhere in the tree are tried earlier.
+
+  The scores are kept in separate bands (captures above killers above history), so a category can never overtake the one above it. Quiescence search orders its captures by MVV-LVA only. At the root, the best move from the previous iteration is also searched first.
 - **Transposition table:** a hash table of search results indexed by the Zobrist key. Each 32-byte entry stores the full key (to detect two positions sharing a slot), the best move, the score, the search depth, a bound flag (exact, lower bound after a beta cutoff, upper bound when no move beat alpha) and the search generation. The size is set in megabytes and rounded down to a power of two, so the slot is just `key & (size - 1)`. An entry is replaced when the slot holds a different position, comes from an older search, or the new result is at least as deep. The table is cleared on `ucinewgame` and its generation advances on every `go`.
   - *In the search:* every alpha-beta node probes the table first. If the stored result was searched at least as deep, it is used directly: an exact score is returned, a lower bound returns if it is already ≥ beta, an upper bound if it is already ≤ alpha. After searching, the node stores its result as a lower bound (beta cutoff), an upper bound (no move beat the original alpha) or an exact score. Nothing is stored when the search was stopped by the clock. Mate scores are stored relative to the node instead of the root (and converted back when read), because the same position can occur at different distances from the root.
   - *Hash move ordering:* the stored best move is searched first at every node and at the root, before the MVV-LVA order. This is where most of the gain comes from: in iterative-deepening searches to depth 6, the TT cut the nodes searched by 36–78% depending on the position (for example the start position 498k → 108k, a Queen's Gambit middlegame 3.53M → 1.25M), with the same chosen moves.
+- **Principal variation search (PVS):** with good move ordering, the first move searched is usually the best. So only the first move is searched with the full window. Every other move gets a cheap *zero-window* search (alpha, alpha + 1) that only answers "is this move better than alpha?". Only when the answer is yes (alpha < score < beta) is the move searched again with the full window. Because the ordering is good, those re-searches are rare. At a fixed depth, PVS returns exactly the same scores and moves as plain alpha-beta with 4–21% fewer nodes.
+- **Null-move pruning:** in a position where the side to move is doing well, the engine first "passes" (`makeNullMove`) and searches the opponent's reply with reduced depth (depth − 1 − 2) and a zero window around beta. If the side to move is still at least beta even after giving the opponent a free move, the real search would almost certainly cut off too, so the node returns beta without searching a single real move. It is skipped when the side to move is in check, in PV nodes (beta − alpha > 1), below depth 3, right after another null move, and when the side to move has only king and pawns, because zugzwang (where passing would really be best) is common there. At depth 6 it cut the nodes searched by 25–48% on the benchmark positions.
 - **Repetition detection:** `Position` keeps a history of the Zobrist keys of all positions in the game and on the current search line (`makeMove` pushes, `undoMove` pops, `reset`/`fen` start it with the initial position). If a node's key already appears earlier in the history, the search scores it as a draw (0). Like most engines, the search already treats the first repetition as a draw instead of waiting for the third. The winning side now avoids repeating, and the losing side steers into repetitions to save the game.
 
 ### 4. UCI and Lichess
@@ -59,8 +68,14 @@ Every version is kept as a binary and played against the previous one with [fast
 | v5 | MVV-LVA move ordering in the main alpha-beta search | v5 vs v4 | 60 | 26 / 8 / 26 | +108 ± 58 |
 | v6 | Previous best move first at the root | v6 vs v5 | in progress | | |
 | v8 | Transposition table (Zobrist hashing, hash move ordering) and repetition detection | v8 vs v6 | 264 | 130 / 37 / 97 | +128 ± 31 |
+| v9 | Principal variation search (PVS) and null-move pruning | v9 vs v8 | 220 (SPRT not finished) | 108 / 75 / 37 | +52 ± 36 |
+| v10 | Killer moves and history heuristic (on top of v9). **From here on: Release builds** | v10 vs v8 | 204 (SPRT passed) | 142 / 30 / 32 | +214 ± 46 |
 
 Some context for these numbers:
+
+- **Debug vs Release builds:** versions v1 to v9 were built and tested as **Debug** builds by mistake (the build folder had been configured as Debug). Comparisons between them are still fair, because both engines in each match were equally slow, but the absolute strength was much lower than it could have been. From v10 on, every binary is a Release build. On the test machine Release is about 4× faster (search 69k → 262k nodes per second), which is worth roughly one extra ply in every game.
+- **v10 vs v8** therefore measures PVS, null-move pruning, killers and history together, with both engines in Release. These techniques pay off more the deeper the engine searches, which is why the gain is so much larger than v9's +52 measured with Debug builds. Killers and history alone cut the nodes of the depth-6 benchmark by 19% (1,259,670 → 1,016,187), and at depth 7 roughly halved them in typical middlegames.
+- **Search depth:** at 10+0.1 the engine spends about a third of a second on a move at the start of the game and completes about depth 5 in typical middlegames and 6 in simpler positions (plus quiescence search for captures).
 
 - **v4 vs Stockfish 1500:** v4 played Stockfish limited with `UCI_LimitStrength` / `UCI_Elo 1500` at 60+0.6 and scored 53 wins, 39 losses and 8 draws (57%), roughly +50 Elo against that opponent.
 - **Why move ordering gained so much:** at a fixed depth, MVV-LVA ordering cut the nodes searched from 2,036,772 to about 40,000 on Kiwipete (depth 4, about 50× fewer), with exactly the same scores. The engine reaches about two plies deeper in the same time in tactical positions.
@@ -73,8 +88,8 @@ The order follows the expected Elo gain per amount of work:
 
 1. ~~**Transposition table** with Zobrist hashing~~ (done in v8).
 2. ~~**Repetition detection**~~ (done in v8). Still to add: the **50-move rule**, and limiting the repetition check to the positions since the last capture or pawn move.
-3. **More move ordering:** killer moves and the history heuristic for quiet moves.
-4. **Pruning and reductions:** principal variation search (PVS), null-move pruning, late move reductions (LMR), aspiration windows, futility pruning, SEE.
+3. ~~**More move ordering:** killer moves and the history heuristic for quiet moves~~ (done in v10).
+4. **Pruning and reductions:** ~~principal variation search (PVS)~~ and ~~null-move pruning~~ (done in v9). Next: **late move reductions (LMR)**, then aspiration windows, futility pruning, SEE.
 5. **Speed:** bitboards with magic bitboards for sliding pieces, and no vector allocations in move generation.
 6. **NNUE:** a small neural-network evaluation trained on positions from the engine's own games.
 
@@ -82,10 +97,17 @@ Known issues to fix before then:
 
 - `position fen ...` is not supported yet (only `startpos`), so opening books for testing must be PGN, not EPD.
 - If time runs out before depth 1 finishes, the engine answers `bestmove 0000`, which a GUI treats as an illegal move. Depth 1 should always finish, or the first legal move should be played as a fallback.
+- Time management starts a new depth even when most of the budget is used up. That depth almost never finishes, so its time is wasted. Not starting a new iteration after about half the budget would save it.
+- Repetitions on the last ply before quiescence search are not detected (quiescence is entered before the repetition check).
+- The killer table has 64 plies and is indexed by the distance from the root, which can exceed 63 in very deep lines. A bounds check is still missing.
 
 ## Testing
 
-- **Unit tests** (`tests/`, built as the `tests` executable): move generation, FEN parsing, make/undo, attack detection, legal moves, perft, evaluation, search and the UCI move helpers. Expected values come from reference numbers and python-chess. Every test runs in its own child process with a time limit, so a crash or endless loop is reported as `CRASH` / `HANG` without stopping the other tests (uses `fork`, so Linux and macOS only).
+- **Unit tests** (`tests/`, built as the `tests` executable, 678 tests): move generation, FEN parsing, make/undo, null move, attack detection, legal moves, perft, evaluation, search and the UCI move helpers. Expected values come from reference numbers and python-chess. Every test runs in its own child process with a time limit, so a crash or endless loop is reported as `CRASH` / `HANG` without stopping the other tests (uses `fork`, so Linux and macOS only).
+  - The **negamax** tests compare against reference scores computed with python-chess for the moves and the engine's own `evalSmarter` for the leaves, so they have to be regenerated whenever the evaluation changes.
+  - The **alpha-beta** tests compare against a separate reference search with the same rules (quiescence, repetition, mate and stalemate) but no pruning. Up to depth 3 the engine must return exactly the same score, because null-move pruning never triggers there and PVS, the TT and move ordering never change the result. Deeper tests (depth 4–5, with null-move pruning active) check that mates and free pieces are still found and that the position, its hash and its key history are unchanged after the search.
+  - Tested by putting known bugs back in on purpose: a wrong hash restore in `undoNullMove`, a missing undo in PVS and an inverted PVS re-search condition are each caught by 10 to 64 failing tests.
+- **Speed benchmark** (`bench/bench.cpp`, built as the `bench` executable): measures perft speed (and checks the perft counts), search speed (iterative deepening to depth 6 on 8 positions) and evaluation speed. It also prints a **signature**, the total number of search nodes. A pure speedup must not change the signature: if it does, the change also altered what the search does. `--label NAME` appends the result to `bench_results.csv`.
 - **Strength tests:** fastchess matches between engine versions (see *Strength progress*), and against Stockfish at limited strength.
 
 ## Build
@@ -97,7 +119,10 @@ cmake -S . -B build
 cmake --build build
 ./build/chess      # the engine, speaking UCI on stdin/stdout
 ./build/tests      # the test suite
+./build/bench      # speed benchmark (--quick for one run, --label v10 to save the result)
 ```
+
+If the build folder was ever configured as Debug (some editors do that by default), CMake keeps that setting. Check with `grep CMAKE_BUILD_TYPE build/CMakeCache.txt`, and switch back with `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`. Benchmark binaries for matches must always be Release builds, or the match measures the build type instead of the change.
 
 Quick check by hand:
 
@@ -135,12 +160,13 @@ Never commit `config.yml`: it contains the token. While the bot is running, `eng
 
 ```text
 include/ and src/
-  core/      types, squares, board (64-square array), position (board + game state, FEN, make/undo, attacks, key history), Zobrist keys
+  core/      types, squares, board (64-square array), position (board + game state, FEN, make/undo, null move, attacks, key history), Zobrist keys
   movegen/   pseudo-legal and legal move generation
   perft/     perft for verifying move generation
   eval/      material and PeSTO tapered evaluation
-  search/    negamax (reference), alpha-beta with quiescence, move ordering, transposition table and repetition detection
+  search/    negamax (reference), alpha-beta with quiescence, PVS, null-move pruning, move ordering (hash move, MVV-LVA, killers, history), transposition table and repetition detection
   uci/       move <-> text conversion for UCI
 main.cpp     UCI loop with iterative deepening and time management
 tests/       unit tests and the test runner
+bench/       speed benchmark
 ```
