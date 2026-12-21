@@ -88,6 +88,7 @@ int main(void)
             } else {
                 hardLimit = std::min(softLimit * 3, (btime/5) - MOVE_OVERHEAD);
             }
+            hardLimit = std::max(hardLimit, softLimit);
             searchInfo.timeBudget = hardLimit;
             int depth = 0;
             std::optional<Move> moveToPlay;
