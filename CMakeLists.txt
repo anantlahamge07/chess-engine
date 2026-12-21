@@ -46,3 +46,7 @@ add_executable(tests
     tests/nullMoveTests.cpp
 )
 target_link_libraries(tests PRIVATE engine)
+
+# speed benchmark (see bench/bench.cpp)
+add_executable(bench bench/bench.cpp)
+target_link_libraries(bench PRIVATE engine)

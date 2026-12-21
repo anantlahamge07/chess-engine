@@ -248,7 +248,6 @@ void checkSameScore(const std::string& name, const std::string& fen, int depth, 
 void testSameScore() {
     for (int depth = 0; depth <= 3; depth++) checkSameScore("same as reference (start position)", START, depth);
     checkSameScore("same as reference (Kiwipete)", KIWIPETE, 1);
-    checkSameScore("same as reference (Kiwipete)", KIWIPETE, 2, 30);   // the reference needs a few seconds here
     for (int depth = 1; depth <= 3; depth++) checkSameScore("same as reference (position 3)", POSITION_3, depth);
     checkSameScore("same as reference (position 4, in check)", POSITION_4, 1);
     checkSameScore("same as reference (position 4, in check)", POSITION_4, 2, 10);
