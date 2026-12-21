@@ -251,6 +251,15 @@ namespace AlphaBeta
                     // the beta cutoff happened, so the real score is at least this
                     // store in our tt
                     tt.store(hash, tt.scoreToTT(beta, distance), capture.move, depth, ScoreFlags::LOWER);
+                    if (!capture.isCapture // only if quite move
+                    && capture.move.moveFlags != MoveFlags::EN_PASSANT // no enPassant
+                    && capture.move.moveFlags != MoveFlags::PROMOTION) { // no promotion
+                        if (!isSameMove(searchInfo.killerMoves[distance][0], capture.move)) {
+                            searchInfo.killerMoves[distance][1] = searchInfo.killerMoves[distance][0]; // store the slot 0 move to slot 1
+                            searchInfo.killerMoves[distance][0] = capture.move; // store the current quite move in slot 0
+                            searchInfo.history[static_cast<int>(position.getSideToMove())][capture.move.from.square][capture.move.to.square] = depth * depth; // store the score of the current quite move in the history
+                        }
+                    }
                 }
                 return beta;
             }
@@ -328,5 +337,11 @@ namespace AlphaBeta
         // that's the best the side to move can get either the standPat value or a better capture line
         return alpha;
         
+    }
+    bool isSameMove(const Move& move1, const Move& move2) {
+        return move1.from.square == move2.from.square
+        && move1.to.square == move2.to.square
+        && move1.moveFlags == move2.moveFlags
+        && move1.promotion == move2.promotion;
     }
 }
