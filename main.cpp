@@ -91,6 +91,10 @@ int main(void)
                 if (!searchInfo.stopped) {
                     moveToPlay = bestMove;
                 }
+                int64_t timeConsumed = negamax::elapsedTime(searchInfo);
+                if (timeConsumed > (searchInfo.timeBudget / 2)) { // not enough time to start the next depth so stop
+                    break;
+                }
                 if (searchInfo.stopped) { // stop if the flag is set
                     break;
                 }
