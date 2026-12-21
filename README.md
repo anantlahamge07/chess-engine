@@ -35,7 +35,11 @@ The search decides which move to play. It is built in layers, each one adding st
 
 - **Negamax:** looks a fixed number of half-moves ahead. "My score = minus the opponent's best score after my move", so one function works for both sides. With no legal moves, checkmate scores `-(MATE - distance)` (so faster mates score higher) and stalemate scores 0.
 - **Alpha-beta:** the same result as negamax, but with a window (alpha, beta). As soon as a move proves the opponent would never allow a position, the remaining moves there are skipped (a *cutoff*). In the best case this searches roughly the square root of the nodes negamax needs.
-- **Iterative deepening with time management:** the engine searches depth 1, 2, 3, ... until its time budget runs out and plays the move from the last completed depth. The budget is about 1/30 of the remaining clock plus half the increment, minus a safety margin. The node counter checks the clock every 2048 nodes.
+- **Iterative deepening with time management:** the engine searches depth 1, 2, 3, ... and plays the move from the last completed depth. It uses two limits:
+  - a **soft limit** of about 1/30 of the remaining clock plus half the increment, minus a safety margin. It is checked *between* depths: once it is used up, no new depth is started, because it would almost certainly not finish.
+  - a **hard limit** of 3× the soft limit, but at most 1/5 of the remaining clock (and never less than the soft limit). The node counter checks it every 2048 nodes and stops the search there in an emergency.
+
+  Before v12 there was only one limit, which aborted the search in the middle of a depth, so the time spent on the last (and most expensive) depth was always thrown away. With two limits, the engine finishes the depth it starts and searches about one ply deeper per move.
 - **Quiescence search:** at the end of the normal search, the engine doesn't evaluate a position in the middle of a capture sequence. It keeps searching captures until the position is quiet, with "stand pat" (not capturing) as the lower bound. This removes the *horizon effect*, where the engine thinks it won a piece because it can't see the recapture.
 - **Move ordering:** alpha-beta only cuts off quickly when good moves are searched first. The order at every node is:
   1. the **hash move** from the transposition table (see below),
@@ -49,6 +53,7 @@ The search decides which move to play. It is built in layers, each one adding st
   - *Hash move ordering:* the stored best move is searched first at every node and at the root, before the MVV-LVA order. This is where most of the gain comes from: in iterative-deepening searches to depth 6, the TT cut the nodes searched by 36–78% depending on the position (for example the start position 498k → 108k, a Queen's Gambit middlegame 3.53M → 1.25M), with the same chosen moves.
 - **Principal variation search (PVS):** with good move ordering, the first move searched is usually the best. So only the first move is searched with the full window. Every other move gets a cheap *zero-window* search (alpha, alpha + 1) that only answers "is this move better than alpha?". Only when the answer is yes (alpha < score < beta) is the move searched again with the full window. Because the ordering is good, those re-searches are rare. At a fixed depth, PVS returns exactly the same scores and moves as plain alpha-beta with 4–21% fewer nodes.
 - **Null-move pruning:** in a position where the side to move is doing well, the engine first "passes" (`makeNullMove`) and searches the opponent's reply with reduced depth (depth − 1 − 2) and a zero window around beta. If the side to move is still at least beta even after giving the opponent a free move, the real search would almost certainly cut off too, so the node returns beta without searching a single real move. It is skipped when the side to move is in check, in PV nodes (beta − alpha > 1), below depth 3, right after another null move, and when the side to move has only king and pawns, because zugzwang (where passing would really be best) is common there. At depth 6 it cut the nodes searched by 25–48% on the benchmark positions.
+- **Late move reductions (LMR):** thanks to the move ordering, the best move is almost always among the first few. So late quiet moves are first searched with *reduced* depth and a zero window, and only searched again at full depth if they surprise (score > alpha); after that, the normal PVS re-search follows if needed. A move is reduced only if it is at least the 4th move searched, the depth is at least 3, the node is not a PV node, the side to move is not in check, and the move is quiet (no capture, no promotion), not a killer and doesn't give check. The reduction comes from a table computed at startup, `R = 0.75 + ln(depth) × ln(move number) / 2.25`, clamped so that at least 1 ply is reduced and the reduced search keeps at least depth 1. With LMR, the work per extra ply dropped from about 4–5× to about 2–3×.
 - **Repetition detection:** `Position` keeps a history of the Zobrist keys of all positions in the game and on the current search line (`makeMove` pushes, `undoMove` pops, `reset`/`fen` start it with the initial position). If a node's key already appears earlier in the history, the search scores it as a draw (0). Like most engines, the search already treats the first repetition as a draw instead of waiting for the third. The winning side now avoids repeating, and the losing side steers into repetitions to save the game.
 
 ### 4. UCI and Lichess
@@ -70,12 +75,15 @@ Every version is kept as a binary and played against the previous one with [fast
 | v8 | Transposition table (Zobrist hashing, hash move ordering) and repetition detection | v8 vs v6 | 264 | 130 / 37 / 97 | +128 ± 31 |
 | v9 | Principal variation search (PVS) and null-move pruning | v9 vs v8 | 220 (SPRT not finished) | 108 / 75 / 37 | +52 ± 36 |
 | v10 | Killer moves and history heuristic (on top of v9). **From here on: Release builds** | v10 vs v8 | 204 (SPRT passed) | 142 / 30 / 32 | +214 ± 46 |
+| — | LMR with the log formula, old time management (not kept as a version) | vs v10 | 320 (SPRT not finished) | 149 / 107 / 64 | +46 ± 32 |
+| v12 | LMR (log-based reduction formula) and soft/hard time limits | v12 vs v10 | 266 (SPRT passed) | 159 / 53 / 54 | +147 ± 40 |
 
 Some context for these numbers:
 
 - **Debug vs Release builds:** versions v1 to v9 were built and tested as **Debug** builds by mistake (the build folder had been configured as Debug). Comparisons between them are still fair, because both engines in each match were equally slow, but the absolute strength was much lower than it could have been. From v10 on, every binary is a Release build. On the test machine Release is about 4× faster (search 69k → 262k nodes per second), which is worth roughly one extra ply in every game.
 - **v10 vs v8** therefore measures PVS, null-move pruning, killers and history together, with both engines in Release. These techniques pay off more the deeper the engine searches, which is why the gain is so much larger than v9's +52 measured with Debug builds. Killers and history alone cut the nodes of the depth-6 benchmark by 19% (1,259,670 → 1,016,187), and at depth 7 roughly halved them in typical middlegames.
-- **Search depth:** at 10+0.1 the engine spends about a third of a second on a move at the start of the game and completes about depth 5 in typical middlegames and 6 in simpler positions (plus quiescence search for captures).
+- **LMR and time management belong together:** LMR alone, with the old time management, was only about +46 against v10. The depth test showed why: LMR reached depth 7 30–40% faster, but the median depth within the time budget stayed the same, because the depth that LMR made reachable was usually started and then aborted. With soft/hard limits the same LMR version gained +147. v12 had no losses on time in its 266 games.
+- **Search depth:** at the start of a 10+0.1 game, v10 completed a median depth of 6 per move (5 in many middlegames). v12 completes about one ply more (median 7), plus quiescence search for captures.
 
 - **v4 vs Stockfish 1500:** v4 played Stockfish limited with `UCI_LimitStrength` / `UCI_Elo 1500` at 60+0.6 and scored 53 wins, 39 losses and 8 draws (57%), roughly +50 Elo against that opponent.
 - **Why move ordering gained so much:** at a fixed depth, MVV-LVA ordering cut the nodes searched from 2,036,772 to about 40,000 on Kiwipete (depth 4, about 50× fewer), with exactly the same scores. The engine reaches about two plies deeper in the same time in tactical positions.
@@ -89,7 +97,7 @@ The order follows the expected Elo gain per amount of work:
 1. ~~**Transposition table** with Zobrist hashing~~ (done in v8).
 2. ~~**Repetition detection**~~ (done in v8). Still to add: the **50-move rule**, and limiting the repetition check to the positions since the last capture or pawn move.
 3. ~~**More move ordering:** killer moves and the history heuristic for quiet moves~~ (done in v10).
-4. **Pruning and reductions:** ~~principal variation search (PVS)~~ and ~~null-move pruning~~ (done in v9). Next: **late move reductions (LMR)**, then aspiration windows, futility pruning, SEE.
+4. **Pruning and reductions:** ~~principal variation search (PVS)~~ and ~~null-move pruning~~ (done in v9), ~~late move reductions (LMR)~~ and ~~soft/hard time limits~~ (done in v12). Later: aspiration windows, futility pruning, SEE.
 5. **Speed:** bitboards with magic bitboards for sliding pieces, and no vector allocations in move generation.
 6. **NNUE:** a small neural-network evaluation trained on positions from the engine's own games.
 
@@ -97,7 +105,6 @@ Known issues to fix before then:
 
 - `position fen ...` is not supported yet (only `startpos`), so opening books for testing must be PGN, not EPD.
 - If time runs out before depth 1 finishes, the engine answers `bestmove 0000`, which a GUI treats as an illegal move. Depth 1 should always finish, or the first legal move should be played as a fallback.
-- Time management starts a new depth even when most of the budget is used up. That depth almost never finishes, so its time is wasted. Not starting a new iteration after about half the budget would save it.
 - Repetitions on the last ply before quiescence search are not detected (quiescence is entered before the repetition check).
 - The killer table has 64 plies and is indexed by the distance from the root, which can exceed 63 in very deep lines. A bounds check is still missing.
 
@@ -107,7 +114,8 @@ Known issues to fix before then:
   - The **negamax** tests compare against reference scores computed with python-chess for the moves and the engine's own `evalSmarter` for the leaves, so they have to be regenerated whenever the evaluation changes.
   - The **alpha-beta** tests compare against a separate reference search with the same rules (quiescence, repetition, mate and stalemate) but no pruning. Up to depth 3 the engine must return exactly the same score, because null-move pruning never triggers there and PVS, the TT and move ordering never change the result. Deeper tests (depth 4–5, with null-move pruning active) check that mates and free pieces are still found and that the position, its hash and its key history are unchanged after the search.
   - Tested by putting known bugs back in on purpose: a wrong hash restore in `undoNullMove`, a missing undo in PVS and an inverted PVS re-search condition are each caught by 10 to 64 failing tests.
-- **Speed benchmark** (`bench/bench.cpp`, built as the `bench` executable): measures perft speed (and checks the perft counts), search speed (iterative deepening to depth 6 on 8 positions) and evaluation speed. It also prints a **signature**, the total number of search nodes. A pure speedup must not change the signature: if it does, the change also altered what the search does. `--label NAME` appends the result to `bench_results.csv`.
+- **Speed benchmark** (`bench/bench.cpp`, built as the `bench` executable): measures perft speed (and checks the perft counts), search speed (iterative deepening to depth 6 on 8 positions) and evaluation speed. It also prints a **signature**, the total number of search nodes. A pure speedup must not change the signature: if it does, the change also altered what the search does. `--label NAME` appends the result to `bench_results.csv`. Signatures so far: v9 1,259,670, v10 1,016,187, v12 609,395.
+- **Depth test** (`./build/bench --depth-test`): searches 13 positions the way the engine plays (iterative deepening stopped by the clock, 333 ms per position by default) and reports the depth reached plus the time and nodes needed to reach depth 7. The second number is more precise, because depth only moves in whole steps. `--label NAME` appends the result to `depth_results.csv`.
 - **Strength tests:** fastchess matches between engine versions (see *Strength progress*), and against Stockfish at limited strength.
 
 ## Build
@@ -120,6 +128,7 @@ cmake --build build
 ./build/chess      # the engine, speaking UCI on stdin/stdout
 ./build/tests      # the test suite
 ./build/bench      # speed benchmark (--quick for one run, --label v10 to save the result)
+./build/bench --depth-test   # how deep the engine gets in a fixed time
 ```
 
 If the build folder was ever configured as Debug (some editors do that by default), CMake keeps that setting. Check with `grep CMAKE_BUILD_TYPE build/CMakeCache.txt`, and switch back with `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`. Benchmark binaries for matches must always be Release builds, or the match measures the build type instead of the change.
