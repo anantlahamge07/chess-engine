@@ -9,7 +9,7 @@ namespace AlphaBeta
 {
 
     // gives back a sorted vector according to the score of each Move
-    std::vector<Capture> captureOrdering(Position& position, const std::vector<Move>& safeMoves, SearchInfo* searchInfo, int distance) {
+    std::vector<Capture> captureOrdering(Position& position, const std::vector<Move>& safeMoves, int distance, SearchInfo* searchInfo) {
         std::vector<Capture> captures;
         int captureScore;
         Capture capture;
@@ -61,7 +61,7 @@ namespace AlphaBeta
         int64_t score = 0;
         std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // generate the safe moves from our move generator
         if (safeMoves.empty()) return result; // no safe moves present
-        std::vector<Capture> movesWithScores = captureOrdering(position, safeMoves, &searchInfo, 0);
+        std::vector<Capture> movesWithScores = captureOrdering(position, safeMoves, 0, &searchInfo);
 
         uint64_t hash = position.getHash(); // get the hash from the position
         Entry* entry = tt.probe(hash);
@@ -221,7 +221,7 @@ namespace AlphaBeta
             }
             return 0;
         }
-        std::vector<Capture> captures = captureOrdering(position, safeMoves, &searchInfo, distance); // get the by score sorted moves (MVV-LVA)
+        std::vector<Capture> captures = captureOrdering(position, safeMoves, distance, &searchInfo); // get the by score sorted moves (MVV-LVA)
         if (hastTTMove) {
             auto it = std::find_if(captures.begin(), captures.end(), [&] (const Capture& c) { // search the captures for moveTT
                 return c.move.from.square == moveTT.from.square && c.move.to.square == moveTT.to.square
@@ -267,8 +267,8 @@ namespace AlphaBeta
                         if (!isSameMove(searchInfo.killerMoves[distance][0], capture.move)) {
                             searchInfo.killerMoves[distance][1] = searchInfo.killerMoves[distance][0]; // store the slot 0 move to slot 1
                             searchInfo.killerMoves[distance][0] = capture.move; // store the current quite move in slot 0
-                            searchInfo.history[static_cast<int>(position.getSideToMove())][capture.move.from.square][capture.move.to.square] = depth * depth; // store the score of the current quite move in the history
                         }
+                        searchInfo.history[static_cast<int>(position.getSideToMove())][capture.move.from.square][capture.move.to.square] += depth * depth; // store the score of the current quite move in the history
                     }
                 }
                 return beta;
@@ -319,7 +319,7 @@ namespace AlphaBeta
         // Note: from now on, a capture only counts if it's better than not capturing
 
         std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // get the safe moves from the current position
-        std::vector<Capture> captures = captureOrdering(position, safeMoves, nullptr, distance); // get the sorted moves by score
+        std::vector<Capture> captures = captureOrdering(position, safeMoves, distance); // get the sorted moves by score
         captures.erase(std::remove_if(captures.begin(), captures.end(), [](const Capture& c) { // sort out the quiet moves
             return !c.isCapture;
         }), captures.end());

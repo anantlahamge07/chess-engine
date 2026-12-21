@@ -14,7 +14,7 @@ namespace AlphaBeta
     constexpr int KILLER2 = 800000; // so that captures stays ahead of the quiet moves
     constexpr int pieceValues[6] = {1, 3, 3, 5, 9, 10}; // p n b r q k
     std::optional<Move> bestMove(Position& position, int depth, SearchInfo& searchInfo, const std::optional<Move>& lastBest = std::nullopt);
-    std::vector<Capture> captureOrdering(Position& position, const std::vector<Move>& safeMoves, SearchInfo* searchInfo = nullptr, int distance);
+    std::vector<Capture> captureOrdering(Position& position, const std::vector<Move>& safeMoves, int distance, SearchInfo* searchInfo = nullptr);
     bool isSameMove(const Move& move1, const Move& move2);
     int64_t alphaBeta(Position& position, int depth, int distance, SearchInfo& searchInfo, int64_t alpha, int64_t beta, bool nullAllowed = true);
     int64_t quiescence(Position& position, int distance, SearchInfo& searchInfo, int64_t alpha, int64_t beta);
