@@ -9,7 +9,7 @@ namespace AlphaBeta
 {
 
     // gives back a sorted vector according to the score of each Move
-    std::vector<Capture> captureOrdering(Position& position, const std::vector<Move>& safeMoves) {
+    std::vector<Capture> captureOrdering(Position& position, const std::vector<Move>& safeMoves, SearchInfo* searchInfo, int distance) {
         std::vector<Capture> captures;
         int captureScore;
         Capture capture;
@@ -20,19 +20,29 @@ namespace AlphaBeta
                 Piece victim = position.getBoard().retrievePiece(move.to);
                 Piece attacker = position.getBoard().retrievePiece(move.from);
                 if (move.moveFlags == MoveFlags::EN_PASSANT) { // en passant so the victim here is just pawn
-                    captureScore = 10 * pieceValues[static_cast<int>(PieceType::PAWN) - 1] - pieceValues[static_cast<int>(attacker.type) - 1];
+                    captureScore = SCORE_OFFSET + (10 * pieceValues[static_cast<int>(PieceType::PAWN) - 1]) - pieceValues[static_cast<int>(attacker.type) - 1];
                     capture.score = captureScore;
                     capture.isCapture = true;
                     captures.push_back(capture);
                     continue;
                 }
-                captureScore = 10 * pieceValues[static_cast<int>(victim.type) - 1] - pieceValues[static_cast<int>(attacker.type) - 1];
+                captureScore = SCORE_OFFSET + (10 * pieceValues[static_cast<int>(victim.type) - 1]) - pieceValues[static_cast<int>(attacker.type) - 1];
                 capture.score = captureScore;
                 capture.isCapture = true;
                 captures.push_back(capture);
             } else {
+                if (searchInfo) {
+                    if (isSameMove(move, searchInfo->killerMoves[distance][0])) {
+                        capture.score = KILLER1; // the killer 1 score
+                    } else if (isSameMove(move, searchInfo->killerMoves[distance][1])) {
+                        capture.score = KILLER2; // the killer 2 score
+                    } else {
+                        capture.score = searchInfo->history[static_cast<int>(position.getSideToMove())][move.from.square][move.to.square]; // else from the history heuristic
+                    }
+                } else {
+                    capture.score = 0; // if the pointer is not set
+                }
                 capture.move = move;
-                capture.score = 0; // quiet move
                 capture.isCapture = false;
                 captures.push_back(capture);
             }
@@ -51,7 +61,7 @@ namespace AlphaBeta
         int64_t score = 0;
         std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // generate the safe moves from our move generator
         if (safeMoves.empty()) return result; // no safe moves present
-        std::vector<Capture> movesWithScores = captureOrdering(position, safeMoves);
+        std::vector<Capture> movesWithScores = captureOrdering(position, safeMoves, &searchInfo, 0);
 
         uint64_t hash = position.getHash(); // get the hash from the position
         Entry* entry = tt.probe(hash);
@@ -211,7 +221,7 @@ namespace AlphaBeta
             }
             return 0;
         }
-        std::vector<Capture> captures = captureOrdering(position, safeMoves); // get the by score sorted moves (MVV-LVA)
+        std::vector<Capture> captures = captureOrdering(position, safeMoves, &searchInfo, distance); // get the by score sorted moves (MVV-LVA)
         if (hastTTMove) {
             auto it = std::find_if(captures.begin(), captures.end(), [&] (const Capture& c) { // search the captures for moveTT
                 return c.move.from.square == moveTT.from.square && c.move.to.square == moveTT.to.square
@@ -309,7 +319,7 @@ namespace AlphaBeta
         // Note: from now on, a capture only counts if it's better than not capturing
 
         std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // get the safe moves from the current position
-        std::vector<Capture> captures = captureOrdering(position, safeMoves); // get the sorted moves by score
+        std::vector<Capture> captures = captureOrdering(position, safeMoves, nullptr, distance); // get the sorted moves by score
         captures.erase(std::remove_if(captures.begin(), captures.end(), [](const Capture& c) { // sort out the quiet moves
             return !c.isCapture;
         }), captures.end());
