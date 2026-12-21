@@ -71,18 +71,24 @@ int main(void)
                 if (param == "winc") iss >> winc;
                 if (param == "binc") iss >> binc;
             }
-            int64_t budget;
+            int64_t softLimit;
+            int64_t hardLimit;
             if (position.getSideToMove() == Color::WHITE) {
-                budget = (wtime / 30) + (winc / 2) - MOVE_OVERHEAD;
-                budget = std::min(budget, wtime - MOVE_OVERHEAD); // clamping it to wtime - MOVE_OVERHEAD
-                budget = std::max(budget, static_cast<int64_t> (10)); // lower limit 10ms
+                softLimit = (wtime / 30) + (winc / 2) - MOVE_OVERHEAD;
+                softLimit = std::min(softLimit, wtime - MOVE_OVERHEAD); // clamping it to wtime - MOVE_OVERHEAD
+                softLimit = std::max(softLimit, static_cast<int64_t> (10)); // lower limit 10ms
             } else {
-                budget = (btime / 30) + (binc / 2) - MOVE_OVERHEAD;
-                budget = std::min(budget, btime - MOVE_OVERHEAD); // clamping it to btime - MOVE_OVERHEAD
-                budget = std::max(budget, static_cast<int64_t> (10)); // lower limit 10ms
+                softLimit = (btime / 30) + (binc / 2) - MOVE_OVERHEAD;
+                softLimit = std::min(softLimit, btime - MOVE_OVERHEAD); // clamping it to btime - MOVE_OVERHEAD
+                softLimit = std::max(softLimit, static_cast<int64_t> (10)); // lower limit 10ms
 
             }
-            searchInfo.timeBudget = budget;
+            if (position.getSideToMove() == Color::WHITE) {
+                hardLimit = std::max(softLimit * 3, (wtime/5) - MOVE_OVERHEAD);
+            } else {
+                hardLimit = std::max(softLimit * 3, (btime/5) - MOVE_OVERHEAD);
+            }
+            searchInfo.timeBudget = hardLimit;
             int depth = 0;
             std::optional<Move> moveToPlay;
             while (depth++ <= 64)
@@ -92,7 +98,7 @@ int main(void)
                     moveToPlay = bestMove;
                 }
                 int64_t timeConsumed = negamax::elapsedTime(searchInfo);
-                if (timeConsumed > (searchInfo.timeBudget / 2)) { // not enough time to start the next depth so stop
+                if (timeConsumed >= softLimit) { // not enough time to start the next depth so stop
                     break;
                 }
                 if (searchInfo.stopped) { // stop if the flag is set
