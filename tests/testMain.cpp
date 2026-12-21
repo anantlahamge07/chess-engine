@@ -3,6 +3,7 @@
 
 #include "test_helpers.hpp"
 #include "../include/core/zobrist.hpp"
+#include "../include/search/tt.hpp"
 
 void runMoveGenTests();
 void runFenTests();
@@ -18,9 +19,11 @@ void runMoveToStringTests();
 void runStringToMoveTests();
 void runAlphaBetaTests();
 void runEvalSmarterTests();
+void runNullMoveTests();
 
 int main() {
-    Zobrist::init(); // initialize the TT tables in the beginning
+    Zobrist::init(); // initialize the Zobrist keys in the beginning
+    tt.resize(16);   // the search probes the transposition table, so it needs a size (main.cpp does the same)
     std::cout << "--- move generator ---\n";
     runMoveGenTests();
     std::cout << "\n--- FEN ---\n";
@@ -49,6 +52,8 @@ int main() {
     runAlphaBetaTests();
     std::cout << "\n--- evaluation ---\n";
     runEvalSmarterTests();
+    std::cout << "\n--- null move ---\n";
+    runNullMoveTests();
     std::cout << "\n" << passed << " passed, " << failed << " failed\n";
     return failed == 0 ? 0 : 1;
 }

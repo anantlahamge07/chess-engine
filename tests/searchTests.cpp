@@ -25,7 +25,9 @@
 //  Groups:
 //    1. basics: depth 0 = evaluation, position unchanged, same result twice
 //    2. exact scores at small depths, compared with a reference negamax
-//       (python-chess, same material values, positions without mates)
+//       (python-chess for the moves, the engine's own evalSmarter for the
+//       leaves, positions without mates). The references were computed with
+//       PeSTO, so they change whenever evalSmarter changes.
 //    3. best moves (bestMove): free pieces, a defended pawn, mates, avoiding
 //       stalemate, no move when there is none, depth 0 and below, position
 //       unchanged
@@ -138,10 +140,10 @@ void checkDepthZero(const std::string& name, const std::string& fen) {
     runIsolated(name, [&]() -> bool {
         Position position;
         if (!load(name, position, fen)) return false;
-        long long expected = evaluation::eval(position);
+        long long expected = evaluation::evalSmarter(position);
         long long actual = search(position, 0);
         if (actual == expected) return pass(name);
-        return fail(name, "eval " + std::to_string(expected) + ", negamax depth 0 " + std::to_string(actual));
+        return fail(name, "evalSmarter " + std::to_string(expected) + ", negamax depth 0 " + std::to_string(actual));
     });
 }
 
@@ -193,35 +195,35 @@ void checkScore(const std::string& name, const std::string& fen, int depth, long
 }
 
 void testExactScores() {
-    checkScore("start position", START, 1, 0);
+    checkScore("start position", START, 1, 36);
     checkScore("start position", START, 2, 0);
-    checkScore("start position", START, 3, 0);
+    checkScore("start position", START, 3, 38);
 
-    checkScore("Kiwipete", KIWIPETE, 1, 330);
-    checkScore("Kiwipete", KIWIPETE, 2, 10);
+    checkScore("Kiwipete", KIWIPETE, 1, 455);
+    checkScore("Kiwipete", KIWIPETE, 2, 26);
 
-    checkScore("position 3", POSITION_3, 1, 100);
-    checkScore("position 3", POSITION_3, 2, 100);
-    checkScore("position 3", POSITION_3, 3, 100);
-    checkScore("position 3", POSITION_3, 4, 0);
+    checkScore("position 3", POSITION_3, 1, 128);
+    checkScore("position 3", POSITION_3, 2, 85);
+    checkScore("position 3", POSITION_3, 3, 109);
+    checkScore("position 3", POSITION_3, 4, 8);
 
-    checkScore("position 4 (white in check)", POSITION_4, 1, 100);
-    checkScore("position 4 (white in check)", POSITION_4, 2, -1200);
+    checkScore("position 4 (white in check)", POSITION_4, 1, 171);
+    checkScore("position 4 (white in check)", POSITION_4, 2, -1068);
 
     const std::string freeQueen = "4k3/8/8/3q4/8/8/8/3RK3 w - - 0 1";
-    checkScore("free queen", freeQueen, 1, 500);
-    checkScore("free queen", freeQueen, 2, 500);
-    checkScore("free queen", freeQueen, 3, 500);
+    checkScore("free queen", freeQueen, 1, 512);
+    checkScore("free queen", freeQueen, 2, 477);
+    checkScore("free queen", freeQueen, 3, 512);
 
     const std::string defendedPawn = "4k3/8/2p5/3p4/8/8/8/3RK3 w - - 0 1";
-    checkScore("defended pawn", defendedPawn, 1, 400);
-    checkScore("defended pawn", defendedPawn, 2, 300);
-    checkScore("defended pawn", defendedPawn, 3, 400);
+    checkScore("defended pawn", defendedPawn, 1, 425);
+    checkScore("defended pawn", defendedPawn, 2, 334);
+    checkScore("defended pawn", defendedPawn, 3, 425);
 
     const std::string kingTakesKnight = "4k3/8/8/8/8/8/3n4/R3K3 w - - 0 1";
-    checkScore("king takes a knight", kingTakesKnight, 1, 500);
-    checkScore("king takes a knight", kingTakesKnight, 2, 500);
-    checkScore("king takes a knight", kingTakesKnight, 3, 500);
+    checkScore("king takes a knight", kingTakesKnight, 1, 530);
+    checkScore("king takes a knight", kingTakesKnight, 2, 496);
+    checkScore("king takes a knight", kingTakesKnight, 3, 521);
 }
 
 //  3. Best moves

@@ -5,12 +5,26 @@
 //                                 SearchInfo&, int64_t alpha, int64_t beta)
 //    std::optional<Move> AlphaBeta::bestMove(Position&, int depth, SearchInfo&)
 //
-//  Alpha-beta must give exactly the same results as plain negamax; it only
-//  searches fewer nodes. So almost every test here compares against
-//  negamax::negamax, which serves as the reference.
+//  alphaBeta is more than plain alpha-beta by now: it has quiescence search,
+//  repetition detection, a transposition table, PVS and null-move pruning.
+//  The reference in this file (referenceSearch) is a plain full-width
+//  search with the same rules but none of the pruning:
+//    - depth 0: quiescence = max(stand pat, every capture), no mate check
+//      (computed with textbook alpha-beta, which is exact with a full window)
+//    - a position that already occurred on the line scores 0
+//    - no legal moves: mate score or 0 (stalemate)
+//  Up to depth 3 alphaBeta must return exactly the reference score:
+//  null-move pruning only starts at nodes with depth >= 3 that are not PV
+//  nodes, which never happens in a depth-3 search with a wide window, and
+//  PVS and the TT never change the result. From depth 4 on, null-move
+//  pruning may change scores slightly, so deeper searches are only checked
+//  for mates, best moves and an unchanged position (group 7).
+//
+//  The transposition table is cleared before every search, so one search
+//  can't reuse the results of another.
 //
 //  Groups:
-//    1. same score as negamax with the full window (-INF, +INF)
+//    1. same score as the reference with the full window (-INF, +INF)
 //    2. window rules: with a narrow window the result may only be a bound,
 //       but it must be on the correct side
 //         true score <= alpha  ->  result <= alpha   (fail low)
@@ -19,11 +33,14 @@
 //       (holds for fail-hard and fail-soft alike)
 //    3. the position is unchanged afterwards, also with narrow windows where
 //       cutoffs happen (catches a return before undoMove)
-//    4. bestMove: plays a move with the best negamax score, finds mates,
+//    4. bestMove: plays a move with the best reference score, finds mates,
 //       returns no move when there is none
 //    5. alpha-beta visits fewer nodes than negamax
 //    6. time limit: with a budget of 0 ms the search stops, bestMove returns
 //       no move and the position is unchanged
+//    7. deeper searches (depth 4-5, null-move pruning active): mates and
+//       free pieces are still found, the position (including the hash and
+//       the hash history) is unchanged, also with a zero window at the root
 //
 //  Searches in groups 1-5 get an unlimited time budget, so time management
 //  never interferes with the results.
@@ -31,10 +48,14 @@
 #include "test_helpers.hpp"
 #include "search/alphabeta.hpp"
 #include "search/negamax.hpp"
+#include "search/tt.hpp"
+#include "eval/evaluate.hpp"
+#include <algorithm>
 
 #include <chrono>
 #include <optional>
 #include <set>
+#include <tuple>
 #include <utility>
 
 namespace {
@@ -82,12 +103,87 @@ SearchInfo noTimeLimit() {
     return info;
 }
 
+bool isCapture(const Position& position, const Move& move) {
+    return move.moveFlags == MoveFlags::EN_PASSANT || position.getBoard().is_occupied(move.to);
+}
+
+int pieceValue(PieceType type) {
+    switch (type) {
+        case PieceType::PAWN: return 1;
+        case PieceType::KNIGHT: case PieceType::BISHOP: return 3;
+        case PieceType::ROOK: return 5;
+        case PieceType::QUEEN: return 9;
+        default: return 0;
+    }
+}
+
+// The captures, most valuable victim first (cheapest attacker first among
+// equal victims). Only for speed: the reference's result doesn't depend on
+// the order.
+std::vector<Move> orderedCaptures(Position& position) {
+    std::vector<std::pair<int, Move>> scored;
+    for (const Move& move : MoveGenerator::pseudoSafeMoves(position)) {
+        if (!isCapture(position, move)) continue;
+        int victim = move.moveFlags == MoveFlags::EN_PASSANT
+                         ? 1 : pieceValue(position.getBoard().retrievePiece(move.to).type);
+        int attacker = pieceValue(position.getBoard().retrievePiece(move.from).type);
+        scored.push_back({ victim * 10 - attacker, move });
+    }
+    std::stable_sort(scored.begin(), scored.end(),
+                     [](const auto& a, const auto& b) { return a.first > b.first; });
+    std::vector<Move> result;
+    for (const auto& entry : scored) result.push_back(entry.second);
+    return result;
+}
+
+// Quiescence: the side to move may stand pat or make any capture (en passant
+// and capturing promotions included). Written as textbook fail-soft
+// alpha-beta, because a full-width capture search explodes in tactical
+// positions; with the full window it still returns the exact value.
+long long referenceQuiescence(Position& position, long long alpha, long long beta) {
+    long long best = evaluation::evalSmarter(position);
+    if (best >= beta) return best;
+    if (best > alpha) alpha = best;
+    for (const Move& move : orderedCaptures(position)) {
+        std::optional<UndoInfo> undo = position.makeMove(move);
+        if (!undo.has_value()) continue;
+        long long score = -referenceQuiescence(position, -beta, -alpha);
+        position.undoMove(move, *undo);
+        if (score > best) best = score;
+        if (score >= beta) return best;
+        if (score > alpha) alpha = score;
+    }
+    return best;
+}
+
+bool isRepetition(const Position& position) {
+    const std::vector<uint64_t>& history = position.getHashHistory();
+    if (history.empty()) return false;
+    return std::find(history.begin(), history.end() - 1, position.getHash()) != history.end() - 1;
+}
+
+// Full-width search with the same rules as alphaBeta, but no pruning.
+long long referenceSearch(Position& position, int depth, int distance) {
+    if (depth == 0) return referenceQuiescence(position, -1000000000, 1000000000);
+    if (isRepetition(position)) return 0;
+    std::vector<Move> moves = MoveGenerator::pseudoSafeMoves(position);
+    if (moves.empty()) return position.isInCheck() ? -(AlphaBeta::MATE - distance) : 0;
+    long long best = -1000000000;
+    for (const Move& move : moves) {
+        std::optional<UndoInfo> undo = position.makeMove(move);
+        if (!undo.has_value()) continue;
+        best = std::max(best, -referenceSearch(position, depth - 1, distance + 1));
+        position.undoMove(move, *undo);
+    }
+    return best;
+}
+
 long long reference(Position& position, int depth, int distance = 0) {
-    SearchInfo info = noTimeLimit();
-    return static_cast<long long>(negamax::negamax(position, depth, distance, info));
+    return referenceSearch(position, depth, distance);
 }
 
 long long alphaBeta(Position& position, int depth, int64_t alpha, int64_t beta, int distance = 0) {
+    tt.clear();
     SearchInfo info = noTimeLimit();
     return static_cast<long long>(AlphaBeta::alphaBeta(position, depth, distance, info, alpha, beta));
 }
@@ -109,10 +205,13 @@ std::string describe(const Position& position) {
     result += " " + std::to_string(position.getEnPassantSquare().square);
     result += " " + std::to_string(position.getHalfMoveCount());
     result += " " + std::to_string(position.getFullMoveCount());
+    result += " hash " + std::to_string(position.getHash());
+    result += " history";
+    for (uint64_t h : position.getHashHistory()) result += " " + std::to_string(h);
     return result;
 }
 
-// Every legal root move with its negamax score (reference).
+// Every legal root move with its reference score.
 std::vector<std::pair<std::string, long long>> referenceRootScores(Position& position, int depth) {
     std::vector<std::pair<std::string, long long>> result;
     for (const Move& move : MoveGenerator::pseudoSafeMoves(position)) {
@@ -131,9 +230,9 @@ std::string listScores(const std::vector<std::pair<std::string, long long>>& sco
     return result;
 }
 
-//  1. Same score as negamax
+//  1. Same score as the reference
 
-void checkSameScore(const std::string& name, const std::string& fen, int depth) {
+void checkSameScore(const std::string& name, const std::string& fen, int depth, unsigned seconds = 2) {
     std::string fullName = name + ", depth " + std::to_string(depth);
     runIsolated(fullName, [&]() -> bool {
         Position position;
@@ -141,28 +240,28 @@ void checkSameScore(const std::string& name, const std::string& fen, int depth) 
         long long expected = reference(position, depth);
         long long actual = alphaBetaFull(position, depth);
         if (actual == expected) return pass(fullName);
-        return fail(fullName, "negamax " + std::to_string(expected) + ", alphaBeta " + std::to_string(actual)
+        return fail(fullName, "reference " + std::to_string(expected) + ", alphaBeta " + std::to_string(actual)
                               + "\n       fen: " + fen);
-    });
+    }, seconds);
 }
 
 void testSameScore() {
-    for (int depth = 0; depth <= 3; depth++) checkSameScore("same as negamax (start position)", START, depth);
-    for (int depth = 1; depth <= 2; depth++) checkSameScore("same as negamax (Kiwipete)", KIWIPETE, depth);
-    for (int depth = 1; depth <= 4; depth++) checkSameScore("same as negamax (position 3)", POSITION_3, depth);
-    for (int depth = 1; depth <= 2; depth++) checkSameScore("same as negamax (position 4, in check)", POSITION_4, depth);
-    for (int depth = 1; depth <= 2; depth++) checkSameScore("same as negamax (Italian game)", ITALIAN, depth);
-    for (int depth = 1; depth <= 4; depth++) checkSameScore("same as negamax (free queen)", FREE_QUEEN, depth);
-    for (int depth = 1; depth <= 4; depth++) checkSameScore("same as negamax (defended pawn)", DEFENDED_PAWN, depth);
-    for (int depth = 1; depth <= 4; depth++) checkSameScore("same as negamax (king takes a knight)", KING_TAKES_KNIGHT, depth);
-
-    checkSameScore("same as negamax (checkmated)", MATED, 1);
-    checkSameScore("same as negamax (checkmated)", MATED, 3);
-    checkSameScore("same as negamax (stalemate)", STALEMATE, 1);
-    checkSameScore("same as negamax (stalemate)", STALEMATE, 3);
-    checkSameScore("same as negamax (mate in 1)", MATE_IN_1, 2);
-    checkSameScore("same as negamax (mate in 1)", MATE_IN_1, 3);
-    checkSameScore("same as negamax (mate in 2)", MATE_IN_2, 4);
+    for (int depth = 0; depth <= 3; depth++) checkSameScore("same as reference (start position)", START, depth);
+    checkSameScore("same as reference (Kiwipete)", KIWIPETE, 1);
+    checkSameScore("same as reference (Kiwipete)", KIWIPETE, 2, 30);   // the reference needs a few seconds here
+    for (int depth = 1; depth <= 3; depth++) checkSameScore("same as reference (position 3)", POSITION_3, depth);
+    checkSameScore("same as reference (position 4, in check)", POSITION_4, 1);
+    checkSameScore("same as reference (position 4, in check)", POSITION_4, 2, 10);
+    for (int depth = 1; depth <= 2; depth++) checkSameScore("same as reference (Italian game)", ITALIAN, depth);
+    for (int depth = 1; depth <= 3; depth++) checkSameScore("same as reference (free queen)", FREE_QUEEN, depth);
+    for (int depth = 1; depth <= 3; depth++) checkSameScore("same as reference (defended pawn)", DEFENDED_PAWN, depth);
+    for (int depth = 1; depth <= 3; depth++) checkSameScore("same as reference (king takes a knight)", KING_TAKES_KNIGHT, depth);
+    checkSameScore("same as reference (checkmated)", MATED, 1);
+    checkSameScore("same as reference (checkmated)", MATED, 3);
+    checkSameScore("same as reference (stalemate)", STALEMATE, 1);
+    checkSameScore("same as reference (stalemate)", STALEMATE, 3);
+    checkSameScore("same as reference (mate in 1)", MATE_IN_1, 2);
+    checkSameScore("same as reference (mate in 1)", MATE_IN_1, 3);
 }
 
 //  2. Window rules
@@ -198,19 +297,20 @@ void checkWindow(const std::string& name, const std::string& fen, int depth, int
 }
 
 void testWindows() {
-    const std::vector<std::pair<std::string, std::string>> positions = {
-        { "start position", START },
-        { "Kiwipete", KIWIPETE },
-        { "position 3", POSITION_3 },
-        { "Italian game", ITALIAN },
-        { "defended pawn", DEFENDED_PAWN },
+    // Kiwipete at depth 1: at depth 2 the reference alone takes several seconds
+    const std::vector<std::tuple<std::string, std::string, int>> positions = {
+        { "start position", START, 2 },
+        { "Kiwipete", KIWIPETE, 1 },
+        { "position 3", POSITION_3, 2 },
+        { "Italian game", ITALIAN, 2 },
+        { "defended pawn", DEFENDED_PAWN, 2 },
     };
-    for (const auto& [name, fen] : positions) {
-        checkWindow("window around the score (" + name + ")", fen, 2, -1, 1);        // exact
-        checkWindow("window below the score (" + name + ")", fen, 2, -200, -20);     // fail high
-        checkWindow("window above the score (" + name + ")", fen, 2, 20, 200);       // fail low
-        checkWindow("window ends at the score (" + name + ")", fen, 2, -100, 0);     // v == beta -> fail high
-        checkWindow("window starts at the score (" + name + ")", fen, 2, 0, 100);    // v == alpha -> fail low
+    for (const auto& [name, fen, depth] : positions) {
+        checkWindow("window around the score (" + name + ")", fen, depth, -1, 1);        // exact
+        checkWindow("window below the score (" + name + ")", fen, depth, -200, -20);     // fail high
+        checkWindow("window above the score (" + name + ")", fen, depth, 20, 200);       // fail low
+        checkWindow("window ends at the score (" + name + ")", fen, depth, -100, 0);     // v == beta -> fail high
+        checkWindow("window starts at the score (" + name + ")", fen, depth, 0, 100);    // v == alpha -> fail low
     }
     checkWindow("window below the score (position 3)", POSITION_3, 3, -300, -50);
     checkWindow("window above the score (position 3)", POSITION_3, 3, 50, 300);
@@ -218,7 +318,8 @@ void testWindows() {
 
 //  3. Position unchanged
 
-void checkUnchanged(const std::string& name, const std::string& fen, int depth, int64_t alpha, int64_t beta) {
+void checkUnchanged(const std::string& name, const std::string& fen, int depth, int64_t alpha, int64_t beta,
+                    unsigned seconds = 2) {
     std::string fullName = name + ", depth " + std::to_string(depth);
     runIsolated(fullName, [&]() -> bool {
         Position position;
@@ -227,7 +328,7 @@ void checkUnchanged(const std::string& name, const std::string& fen, int depth, 
         alphaBeta(position, depth, alpha, beta);
         if (describe(position) == before) return pass(fullName);
         return fail(fullName, "the position was changed by alphaBeta (a return before undoMove?)");
-    });
+    }, seconds);
 }
 
 void testUnchanged() {
@@ -253,16 +354,17 @@ void testUnchanged() {
 
 //  4. bestMove
 
-// bestMove must pick a move whose negamax score equals the best negamax score.
+// bestMove must pick a move whose reference score equals the best reference score.
 // (When several moves are equally good, any of them is fine.)
 void checkBestMove(const std::string& name, const std::string& fen, int depth,
-                   std::optional<long long> minimumScore = std::nullopt) {
+                   std::optional<long long> minimumScore = std::nullopt, unsigned seconds = 2) {
     std::string fullName = name + ", depth " + std::to_string(depth);
     runIsolated(fullName, [&]() -> bool {
         Position position;
         if (!load(fullName, position, fen)) return false;
         const std::string before = describe(position);
 
+        tt.clear();
         SearchInfo info = noTimeLimit();
         std::optional<Move> chosen = AlphaBeta::bestMove(position, depth, info);
 
@@ -282,8 +384,8 @@ void checkBestMove(const std::string& name, const std::string& fen, int depth,
                 if (m != move) continue;
                 found = true;
                 if (score != best) {
-                    problems.push_back("bestMove chose " + move + " (negamax score " + std::to_string(score)
-                                       + "), but the best negamax score is " + std::to_string(best));
+                    problems.push_back("bestMove chose " + move + " (reference score " + std::to_string(score)
+                                       + "), but the best reference score is " + std::to_string(best));
                 }
             }
             if (!found) problems.push_back("bestMove chose " + move + ", which is not a legal move");
@@ -295,9 +397,9 @@ void checkBestMove(const std::string& name, const std::string& fen, int depth,
         if (problems.empty()) return pass(fullName);
         std::string message;
         for (const std::string& p : problems) message += p + "\n       ";
-        message += "negamax scores:" + listScores(scores) + "\n       fen: " + fen;
+        message += "reference scores:" + listScores(scores) + "\n       fen: " + fen;
         return fail(fullName, message);
-    });
+    }, seconds);
 }
 
 void checkNoMove(const std::string& name, const std::string& fen, int depth) {
@@ -305,6 +407,7 @@ void checkNoMove(const std::string& name, const std::string& fen, int depth) {
     runIsolated(fullName, [&]() -> bool {
         Position position;
         if (!load(fullName, position, fen)) return false;
+        tt.clear();
         SearchInfo info = noTimeLimit();
         std::optional<Move> chosen = AlphaBeta::bestMove(position, depth, info);
         if (!chosen.has_value()) return pass(fullName);
@@ -320,9 +423,9 @@ void testBestMove() {
     checkBestMove("best move (defended pawn)", DEFENDED_PAWN, 2);
     checkBestMove("best move (defended pawn)", DEFENDED_PAWN, 3);
     checkBestMove("best move (start position)", START, 3);
-    checkBestMove("best move (Kiwipete)", KIWIPETE, 2);
+    checkBestMove("best move (Kiwipete)", KIWIPETE, 1);
     checkBestMove("best move (position 3)", POSITION_3, 3);
-    checkBestMove("best move (position 4, in check)", POSITION_4, 2);
+    checkBestMove("best move (position 4, in check)", POSITION_4, 2, std::nullopt, 10);
     checkBestMove("best move (Italian game)", ITALIAN, 2);
 
     checkBestMove("finds mate in 1 (back rank, white)", MATE_IN_1, 2, MATE_THRESHOLD);
@@ -345,6 +448,7 @@ void checkFewerNodes(const std::string& name, const std::string& fen, int depth)
         if (!load(fullName, position, fen)) return false;
         SearchInfo negamaxInfo = noTimeLimit();
         negamax::negamax(position, depth, 0, negamaxInfo);
+        tt.clear();
         SearchInfo alphaBetaInfo = noTimeLimit();
         AlphaBeta::alphaBeta(position, depth, 0, alphaBetaInfo, -FULL, FULL);
         std::string counts = "negamax " + std::to_string(negamaxInfo.counter) + " nodes, alphaBeta "
@@ -371,6 +475,7 @@ void testTimeLimit() {
         Position position;
         if (!load(name, position, KIWIPETE)) return false;
         std::string before = describe(position);
+        tt.clear();
         SearchInfo info;
         info.startTime = std::chrono::steady_clock::now();
         info.timeBudget = 0;
@@ -390,6 +495,68 @@ void testTimeLimit() {
     });
 }
 
+//  7. Deeper searches (null-move pruning active)
+
+// bestMove at a depth where null-move pruning is active: the move must be one
+// of `allowed`, and the position (with hash and history) must be unchanged.
+void checkDeepBestMove(const std::string& name, const std::string& fen, int depth,
+                       const std::set<std::string>& allowed) {
+    std::string fullName = name + ", depth " + std::to_string(depth);
+    runIsolated(fullName, [&]() -> bool {
+        Position position;
+        if (!load(fullName, position, fen)) return false;
+        const std::string before = describe(position);
+        tt.clear();
+        SearchInfo info = noTimeLimit();
+        std::optional<Move> chosen = AlphaBeta::bestMove(position, depth, info);
+        std::vector<std::string> problems;
+        if (describe(position) != before) problems.push_back("the position (or its hash/history) was changed by bestMove");
+        if (!chosen.has_value()) {
+            problems.push_back("bestMove returned no move");
+        } else if (!allowed.count(moveToString(*chosen))) {
+            std::string expected;
+            for (const std::string& m : allowed) expected += " " + m;
+            problems.push_back("bestMove chose " + moveToString(*chosen) + ", expected one of:" + expected);
+        }
+        if (problems.empty()) return pass(fullName);
+        std::string message;
+        for (const std::string& p : problems) message += p + "\n       ";
+        return fail(fullName, message + "fen: " + fen);
+    }, 20);
+}
+
+// alphaBeta at a depth where null-move pruning is active must still find the mate.
+void checkDeepMate(const std::string& name, const std::string& fen, int depth) {
+    std::string fullName = name + ", depth " + std::to_string(depth);
+    runIsolated(fullName, [&]() -> bool {
+        Position position;
+        if (!load(fullName, position, fen)) return false;
+        long long score = alphaBetaFull(position, depth);
+        if (score >= MATE_THRESHOLD) return pass(fullName);
+        return fail(fullName, "score " + std::to_string(score) + ", expected a mate score (at least "
+                              + std::to_string(MATE_THRESHOLD) + ")\n       fen: " + fen);
+    }, 20);
+}
+
+void testDeeperSearches() {
+    checkDeepMate("finds mate in 1 with null-move pruning", MATE_IN_1, 5);
+    checkDeepMate("finds mate in 2 with null-move pruning", MATE_IN_2, 4);
+    checkDeepMate("finds mate in 2 with null-move pruning", MATE_IN_2, 5);
+
+    checkDeepBestMove("plays mate in 1 (back rank, white)", MATE_IN_1, 5, { "a1a8" });
+    checkDeepBestMove("plays mate in 1 (back rank, black)", MATE_IN_1_BLACK, 5, { "a8a1" });
+    checkDeepBestMove("starts mate in 2", MATE_IN_2, 5, { "c6c7", "c6b6" });
+    checkDeepBestMove("takes a free queen", FREE_QUEEN, 5, { "d1d5" });
+    checkDeepBestMove("king takes a free knight", KING_TAKES_KNIGHT, 5, { "e1d2" });
+
+    // A zero window at the root lets null-move pruning run at the root itself.
+    checkUnchanged("position unchanged, zero window at the root (start position)", START, 5, -1, 0, 20);
+    checkUnchanged("position unchanged, zero window at the root (Kiwipete)", KIWIPETE, 4, -1, 0, 20);
+    checkUnchanged("position unchanged, full window (Italian game)", ITALIAN, 5, -FULL, FULL, 20);
+    checkUnchanged("position unchanged, zero window, en passant square set",
+                   "rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3", 4, -1, 0, 20);
+}
+
 } // namespace
 
 void runAlphaBetaTests() {
@@ -399,4 +566,5 @@ void runAlphaBetaTests() {
     testBestMove();
     testFewerNodes();
     testTimeLimit();
+    testDeeperSearches();
 }
