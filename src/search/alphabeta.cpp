@@ -240,13 +240,17 @@ namespace AlphaBeta
         uint8_t j = 0;
         for (Capture capture: captures) {
             std::optional<UndoInfo> undoInfo = position.makeMove(capture.move); // play the move
-            bool isOpponentInCheck = position.isInCheck(); // is the opponent in check?
             bool ifReduced = (j >= 3) // not one of the first 3 moves
-                            && (depth >= 3)
-                            && !isPVNode // not a PV node
-                            && (!isInCheck && !isOpponentInCheck) // not in check and also doesn't give check
-                            && (!capture.isCapture) // quiet moves only
-                            && (!isSameMove(searchInfo.killerMoves[distance][0], capture.move) && !isSameMove(searchInfo.killerMoves[distance][1], capture.move));
+            && (depth >= 3)
+            && !isPVNode // not a PV node
+            && (!isInCheck) // not in check
+            && (!capture.isCapture) // quiet moves only
+            && (!isSameMove(searchInfo.killerMoves[distance][0], capture.move) && !isSameMove(searchInfo.killerMoves[distance][1], capture.move))
+            && (capture.move.promotion == PieceType::NONE); // no promotions
+            if (ifReduced) {
+                bool isOpponentInCheck = position.isInCheck(); // is the opponent in check?
+                ifReduced = ifReduced && !isOpponentInCheck; // this move should also not give check
+            }
             if (i == 0) {
                 i++;
                 isFirst = true;
