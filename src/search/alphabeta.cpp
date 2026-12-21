@@ -174,42 +174,44 @@ namespace AlphaBeta
                 }
             }
         }
+        bool isPVNode = ((beta - alpha) > 1); // for LMR and PVS
         int64_t bestScore = -INF;
         int64_t score = 0;
+        bool isInCheck = false;
+        if (!isPVNode && depth >= 3) {
+            isInCheck = position.isInCheck(); // the side to move is in check or not
+        }
         bool isNull = nullAllowed &&
                     depth >= 3 &&
-                    beta - alpha == 1 && // not a PV node
+                    !isPVNode && // not a PV node
                     evaluation::evalSmarter(position) >= beta;
-        if (isNull) {
-            if (isNull && !position.isInCheck()) { // the side to move not in check
-                bool hasAtleast = false;
-                // check whether the side to move has at other pieces than just pawns and king
-                for (size_t i = 0; i < 64; i++)
-                {
-                    SquareIndex sq;
-                    sq.square = i;
-                    Piece piece = position.getBoard().retrievePiece(sq);
-                    if (piece.color != position.getSideToMove()) continue;
-                    if (piece.type != PieceType::KING
-                    && piece.type != PieceType::PAWN
-                    && piece.type != PieceType::NONE) {
-                        hasAtleast = true;
-                        break;
-                    }
-                }
-                if (hasAtleast) {
-                    std::optional<UndoInfo> undoInfo = position.makeNullMove();
-                    score = -(alphaBeta(position, depth - 1 - R, distance + 1, searchInfo, -beta, -beta + 1, false));
-                    position.undoNullMove(undoInfo.value());
-                    if (searchInfo.stopped) {
-                        return 0;
-                    }
-                    if (score >= beta) {
-                        return beta;
-                    }
+        if (isNull && !isInCheck) {
+            bool hasAtleast = false;
+            // check whether the side to move has at other pieces than just pawns and king
+            for (size_t i = 0; i < 64; i++)
+            {
+                SquareIndex sq;
+                sq.square = i;
+                Piece piece = position.getBoard().retrievePiece(sq);
+                if (piece.color != position.getSideToMove()) continue;
+                if (piece.type != PieceType::KING
+                && piece.type != PieceType::PAWN
+                && piece.type != PieceType::NONE) {
+                    hasAtleast = true;
+                    break;
                 }
             }
-
+            if (hasAtleast) {
+                std::optional<UndoInfo> undoInfo = position.makeNullMove();
+                score = -(alphaBeta(position, depth - 1 - R, distance + 1, searchInfo, -beta, -beta + 1, false));
+                position.undoNullMove(undoInfo.value());
+                if (searchInfo.stopped) {
+                    return 0;
+                }
+                if (score >= beta) {
+                    return beta;
+                }
+            }
         }
         std::vector<Move> safeMoves = MoveGenerator::pseudoSafeMoves(position); // get the safe moves from the current position
         // Note: two cases, where there are no legal moves
@@ -235,10 +237,8 @@ namespace AlphaBeta
         int64_t previousAlpha = alpha;
         Move bestMove;
         bool isFirst = false; // for PVS (principal variation search)
-        bool isPVNode = ((beta - alpha) > 1); // for LMR
         uint8_t i = 0;
         uint8_t j = 0;
-        bool isInCheck = position.isInCheck();
         for (Capture capture: captures) {
             std::optional<UndoInfo> undoInfo = position.makeMove(capture.move); // play the move
             bool ifReduced = (j >= 3) // not one of the first 3 moves
