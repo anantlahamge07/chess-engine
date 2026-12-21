@@ -9,9 +9,9 @@ namespace AlphaBeta
 {
 
     void computeLogValues() {
-        for (size_t i = 1; i <= 64; i++)
+        for (size_t i = 1; i < 64; i++)
         {
-            for (size_t j = 1; j <= 64; j++)
+            for (size_t j = 1; j < 64; j++)
             {
                 logValues[i][j] = 0.75 + std::log(i) * std::log(j)/2.25;
             }
@@ -277,9 +277,17 @@ namespace AlphaBeta
                 score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -beta, -alpha));
             } else {
                 if (ifReduced) { // if reduced (LMR check)
-                    r = logValues[depth][j]; // lookup the value in the table
-                    if (r < 1 || r >= (depth - 1)) { // clamp the r
+                    int tempDepth = depth;
+                    if (j >= 64) {
+                        j = 63; // clamp j
+                    } else if(tempDepth >= 64) {
+                        tempDepth = 63;
+                    }
+                    r = logValues[tempDepth][j]; // lookup the value in the table
+                    if (r < 1) { // clamp the r
                         r = 1;
+                    } else if (r >= (depth - 1)) {
+                        r = depth - 2; // the largest allowed
                     }
                     // zero window search with reduced depth (LMR)
                     score = -(alphaBeta(position, depth - 1 - r, distance + 1, searchInfo, -alpha - 1, -alpha));

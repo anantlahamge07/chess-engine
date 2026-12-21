@@ -4,6 +4,7 @@
 #include "test_helpers.hpp"
 #include "../include/core/zobrist.hpp"
 #include "../include/search/tt.hpp"
+#include "../include/search/alphabeta.hpp"
 
 void runMoveGenTests();
 void runFenTests();

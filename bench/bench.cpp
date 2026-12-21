@@ -425,7 +425,7 @@ int main(int argc, char** argv) {
     Options options = parseArgs(argc, argv);
     Zobrist::init();
     tt.resize(64);
-
+    AlphaBeta::computeLogValues(); // fillup the log values
     if (options.depthTest) return runDepthTest(options);
 
     std::cout << "Hercules benchmark (" << options.runs << (options.runs == 1 ? " run" : " runs")
