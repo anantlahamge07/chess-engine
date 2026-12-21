@@ -143,7 +143,7 @@ namespace AlphaBeta
         if (searchInfo.stopped) {
             return 0;
         }
-        if (depth == 0) {
+        if (depth <= 0) {
             return quiescence(position, distance, searchInfo, alpha, beta);
         }
         uint64_t hash = position.getHash(); // get the hash from the position
@@ -176,12 +176,12 @@ namespace AlphaBeta
         }
         int64_t bestScore = -INF;
         int64_t score = 0;
-        
+        bool isInCheck = position.isInCheck();
         bool isNull = nullAllowed &&
                     depth >= 3 &&
                     beta - alpha == 1 && // not a PV node
                     evaluation::evalSmarter(position) >= beta && 
-                    !position.isInCheck(); // side to move is not in check
+                    !isInCheck; // side to move is not in check
         if (isNull) {
             bool hasAtleast = false;
             // check whether the side to move has at other pieces than just pawns and king
@@ -235,13 +235,23 @@ namespace AlphaBeta
         int64_t previousAlpha = alpha;
         Move bestMove;
         bool isFirst = false; // for PVS (principal variation search)
+        bool isPVNode = ((beta - alpha) > 1); // for LMR
         uint8_t i = 0;
+        uint8_t j = 0;
         for (Capture capture: captures) {
             std::optional<UndoInfo> undoInfo = position.makeMove(capture.move); // play the move
+            bool isOpponentInCheck = position.isInCheck(); // is the opponent in check?
+            bool ifReduced = (j >= 3) // not one of the first 3 moves
+                            && (depth >= 3)
+                            && !isPVNode // not a PV node
+                            && (!isInCheck && !isOpponentInCheck) // not in check and also doesn't give check
+                            && (!capture.isCapture) // quiet moves only
+                            && (!isSameMove(searchInfo.killerMoves[distance][0], capture.move) && !isSameMove(searchInfo.killerMoves[distance][1], capture.move));
             if (i == 0) {
                 i++;
                 isFirst = true;
             }
+            j++;
             if (!undoInfo.has_value()) continue;
 
             if (isFirst) { // search full window for the first move (PVS)
@@ -249,8 +259,17 @@ namespace AlphaBeta
                 // Note: main idea of negamax:
                 // my score = -(my opponent's best score after my move)
                 score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -beta, -alpha));
-            } else { // search only with (alpha, alpha +1)
-                score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -alpha - 1, -alpha));
+            } else {
+                if (ifReduced) { // if reduced (LMR check)
+                    // zero window search with reduced depth (LMR)
+                    score = -(alphaBeta(position, depth - 1 - 1, distance + 1, searchInfo, -alpha - 1, -alpha));
+                } else {
+                    // normal zero window search
+                    score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -alpha - 1, -alpha));
+                }
+                if (ifReduced && score > alpha) { // LMR prediction was wrong (rare but possible)
+                    score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -alpha - 1, -alpha));
+                }
                 if (score < beta && score > alpha) { // the move is better than expected
                     score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -beta, -alpha));
                 }

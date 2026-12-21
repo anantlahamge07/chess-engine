@@ -90,7 +90,6 @@ struct SearchInfo {
     int64_t timeBudget = 0; // in ms for this move
     bool stopped = false;
     int64_t counter = 0; // the node counter
-    //TODO: add killer moves
     Move killerMoves[64][2]{}; // for the killer moves (indexed by distance from the root not by depth)
     int32_t history[2][64][64]{}; // for History heuristic indexed by side to move and from and to squares
 };
