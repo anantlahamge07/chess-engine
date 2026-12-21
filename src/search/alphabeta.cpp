@@ -4,10 +4,21 @@
 #include "../../include/eval/evaluate.hpp"
 #include "../../include/movegen/move_generator.hpp"
 #include <algorithm> // for std::sort, std::find_if and std::rotate
-
+#include <cmath>
 namespace AlphaBeta
 {
 
+    void computeLogValues() {
+        for (size_t i = 0; i < 64; i++)
+        {
+            for (size_t j = 0; j < 64; j++)
+            {
+                logValues[i][j] = 0.75 + std::log(i) * std::log(j)/2.25;
+            }
+            
+        }
+        
+    }
     // gives back a sorted vector according to the score of each Move
     std::vector<Capture> captureOrdering(Position& position, const std::vector<Move>& safeMoves, int distance, SearchInfo* searchInfo) {
         std::vector<Capture> captures;
@@ -248,6 +259,7 @@ namespace AlphaBeta
             && (!capture.isCapture) // quiet moves only
             && (!isSameMove(searchInfo.killerMoves[distance][0], capture.move) && !isSameMove(searchInfo.killerMoves[distance][1], capture.move))
             && (capture.move.promotion == PieceType::NONE); // no promotions
+            int r = 0;
             if (ifReduced) {
                 bool isOpponentInCheck = position.isInCheck(); // is the opponent in check?
                 ifReduced = ifReduced && !isOpponentInCheck; // this move should also not give check
@@ -266,8 +278,12 @@ namespace AlphaBeta
                 score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -beta, -alpha));
             } else {
                 if (ifReduced) { // if reduced (LMR check)
+                    r = logValues[depth][j]; // lookup the value in the table
+                    if (r < 1) { // clamp the r
+                        r = 1;
+                    }
                     // zero window search with reduced depth (LMR)
-                    score = -(alphaBeta(position, depth - 1 - 1, distance + 1, searchInfo, -alpha - 1, -alpha));
+                    score = -(alphaBeta(position, depth - 1 - r, distance + 1, searchInfo, -alpha - 1, -alpha));
                 } else {
                     // normal zero window search
                     score = -(alphaBeta(position, depth - 1, distance + 1, searchInfo, -alpha - 1, -alpha));
