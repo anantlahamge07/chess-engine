@@ -84,9 +84,9 @@ int main(void)
 
             }
             if (position.getSideToMove() == Color::WHITE) {
-                hardLimit = std::max(softLimit * 3, (wtime/5) - MOVE_OVERHEAD);
+                hardLimit = std::min(softLimit * 3, (wtime/5) - MOVE_OVERHEAD);
             } else {
-                hardLimit = std::max(softLimit * 3, (btime/5) - MOVE_OVERHEAD);
+                hardLimit = std::min(softLimit * 3, (btime/5) - MOVE_OVERHEAD);
             }
             searchInfo.timeBudget = hardLimit;
             int depth = 0;
