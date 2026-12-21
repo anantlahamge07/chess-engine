@@ -9,15 +9,14 @@ namespace AlphaBeta
 {
 
     void computeLogValues() {
-        for (size_t i = 0; i < 64; i++)
+        for (size_t i = 1; i <= 64; i++)
         {
-            for (size_t j = 0; j < 64; j++)
+            for (size_t j = 1; j <= 64; j++)
             {
                 logValues[i][j] = 0.75 + std::log(i) * std::log(j)/2.25;
             }
             
         }
-        
     }
     // gives back a sorted vector according to the score of each Move
     std::vector<Capture> captureOrdering(Position& position, const std::vector<Move>& safeMoves, int distance, SearchInfo* searchInfo) {
@@ -279,7 +278,7 @@ namespace AlphaBeta
             } else {
                 if (ifReduced) { // if reduced (LMR check)
                     r = logValues[depth][j]; // lookup the value in the table
-                    if (r < 1) { // clamp the r
+                    if (r < 1 || r >= (depth - 1)) { // clamp the r
                         r = 1;
                     }
                     // zero window search with reduced depth (LMR)

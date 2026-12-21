@@ -16,6 +16,7 @@ int main(void)
 
     // initialise the TT tables
     Zobrist::init();
+    AlphaBeta::computeLogValues(); // fillup the log values
     tt.resize(64);
     Position position;
 
