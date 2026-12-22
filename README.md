@@ -85,10 +85,28 @@ Some context for these numbers:
 - **LMR and time management belong together:** LMR alone, with the old time management, was only about +46 against v10. The depth test showed why: LMR reached depth 7 30–40% faster, but the median depth within the time budget stayed the same, because the depth that LMR made reachable was usually started and then aborted. With soft/hard limits the same LMR version gained +147. v12 had no losses on time in its 266 games.
 - **Search depth:** at the start of a 10+0.1 game, v10 completed a median depth of 6 per move (5 in many middlegames). v12 completes about one ply more (median 7), plus quiescence search for captures.
 
-- **v4 vs Stockfish 1500:** v4 played Stockfish limited with `UCI_LimitStrength` / `UCI_Elo 1500` at 60+0.6 and scored 53 wins, 39 losses and 8 draws (57%), roughly +50 Elo against that opponent.
 - **Why move ordering gained so much:** at a fixed depth, MVV-LVA ordering cut the nodes searched from 2,036,772 to about 40,000 on Kiwipete (depth 4, about 50× fewer), with exactly the same scores. The engine reaches about two plies deeper in the same time in tactical positions.
 - **Root ordering (v6)** reduced the total nodes of an iterative-deepening search to depth 6 by 19–70% depending on the position (for example Kiwipete 1.90M → 1.14M, position 4 706k → 211k).
 - **Many draws** in the v2 vs v1 match and later ones come from 3-fold repetition: up to v6 the engine doesn't detect repetitions, so it can repeat moves even in a winning position. v8 adds repetition detection.
+
+### Estimated rating
+
+Self-play matches only show how much better a version is than the previous one. To get an absolute number, the engine plays Stockfish with `UCI_LimitStrength` enabled. Stockfish then aims for the strength set in `UCI_Elo`, which is calibrated at 60+0.6 and anchored to the CCRL 40/4 rating list. So these matches are played at 60+0.6 as well, and the engine's rating is roughly the `UCI_Elo` plus the Elo difference from the match.
+
+| Version | Opponent | Games | W / L / D | Score | Elo difference | Estimated rating |
+|---|---|---|---|---|---|---|
+| v4 (Debug build) | Stockfish, UCI_Elo 1500 | 100 | 53 / 39 / 8 | 57% | about +50 | about 1550 |
+| v12 (scouting) | Stockfish, UCI_Elo 2000 | 20 | 15 / 5 / 0 | 75% | +191 ± 162 | (only to find the right level) |
+| v12 (scouting) | Stockfish, UCI_Elo 2200 | 20 | 9 / 10 / 1 | 47.5% | −17 ± 105 | (only to find the right level) |
+| **v12** | **Stockfish, UCI_Elo 2200** | **200** | **126 / 61 / 13** | **66%** | **+117 ± 51** | **about 2320 CCRL** (roughly 2270–2370) |
+
+How to read this:
+
+- The short scouting runs only find a Stockfish level where the engine scores somewhere between about 35% and 65%. The rating estimate comes from the long run at that level.
+- `UCI_Elo` is an approximation. Limited Stockfish weakens itself partly by choosing worse moves on purpose, which an engine can sometimes exploit, so the number is an estimate, not an exact rating.
+- It is a CCRL-style engine rating. It is not comparable to human FIDE or Lichess ratings, and a Lichess bot rating only reflects games against other bots.
+- All matches run on the same Ubuntu machine. The engine and Stockfish both play stronger on faster hardware (the Mac used for development is about twice as fast), so results from different machines shouldn't be mixed.
+- This is the reference for NNUE: the first network will be measured with the same match against Stockfish at 2200.
 
 ## Roadmap
 
@@ -106,6 +124,7 @@ Known issues to fix before then:
 - `position fen ...` is not supported yet (only `startpos`), so opening books for testing must be PGN, not EPD.
 - If time runs out before depth 1 finishes, the engine answers `bestmove 0000`, which a GUI treats as an illegal move. Depth 1 should always finish, or the first legal move should be played as a fallback.
 - Repetitions on the last ply before quiescence search are not detected (quiescence is entered before the repetition check).
+- Move ordering uses `std::sort`, which doesn't keep moves with equal scores in a fixed order, and GCC (Linux) and Clang (macOS) order them differently. The search is still correct, but node counts differ slightly between the two platforms (for example 2,520,528 vs 2,534,713 nodes to depth 7 in the depth test). `std::stable_sort` would make the search identical everywhere.
 - The killer table has 64 plies and is indexed by the distance from the root, which can exceed 63 in very deep lines. A bounds check is still missing.
 
 ## Testing
@@ -114,8 +133,9 @@ Known issues to fix before then:
   - The **negamax** tests compare against reference scores computed with python-chess for the moves and the engine's own `evalSmarter` for the leaves, so they have to be regenerated whenever the evaluation changes.
   - The **alpha-beta** tests compare against a separate reference search with the same rules (quiescence, repetition, mate and stalemate) but no pruning. Up to depth 3 the engine must return exactly the same score, because null-move pruning never triggers there and PVS, the TT and move ordering never change the result. Deeper tests (depth 4–5, with null-move pruning active) check that mates and free pieces are still found and that the position, its hash and its key history are unchanged after the search.
   - Tested by putting known bugs back in on purpose: a wrong hash restore in `undoNullMove`, a missing undo in PVS and an inverted PVS re-search condition are each caught by 10 to 64 failing tests.
-- **Speed benchmark** (`bench/bench.cpp`, built as the `bench` executable): measures perft speed (and checks the perft counts), search speed (iterative deepening to depth 6 on 8 positions) and evaluation speed. It also prints a **signature**, the total number of search nodes. A pure speedup must not change the signature: if it does, the change also altered what the search does. `--label NAME` appends the result to `bench_results.csv`. Signatures so far: v9 1,259,670, v10 1,016,187, v12 609,395.
-- **Depth test** (`./build/bench --depth-test`): searches 13 positions the way the engine plays (iterative deepening stopped by the clock, 333 ms per position by default) and reports the depth reached plus the time and nodes needed to reach depth 7. The second number is more precise, because depth only moves in whole steps. `--label NAME` appends the result to `depth_results.csv`.
+- **Speed benchmark** (`bench/bench.cpp`, built as the `bench` executable): measures perft speed (and checks the perft counts), search speed (iterative deepening to depth 6 on 8 positions) and evaluation speed. It also prints a **signature**, the total number of search nodes. A pure speedup must not change the signature: if it does, the change also altered what the search does. `--label NAME` appends the result to `bench_results.csv`. Signatures so far (GCC on Linux): v9 1,259,670, v10 1,016,187, v12 609,395. The signature is only comparable on the same platform, because GCC and Clang order moves with equal scores differently (see *Known issues*).
+- **Depth test** (`./build/bench --depth-test`): searches 13 positions the way the engine plays (iterative deepening stopped by the clock, 333 ms per position by default) and reports the depth reached plus the time and nodes needed to reach depth 7. The second number is more precise, because depth only moves in whole steps. `--label NAME` appends the result to `depth_results.csv`. For v12: 10.1 s to depth 7 on the Ubuntu machine, 4.9 s on the Mac (average depth in 333 ms: 7.3 vs 8.2).
+- The CSV files depend on the machine, so they are best kept out of git (in `.gitignore`), with each machine keeping its own.
 - **Strength tests:** fastchess matches between engine versions (see *Strength progress*), and against Stockfish at limited strength.
 
 ## Build
@@ -152,6 +172,21 @@ fastchess \
   -concurrency 2 -recover \
   -pgnout file=new_vs_old.pgn
 ```
+
+### Estimating the rating against Stockfish
+
+```bash
+fastchess \
+  -engine cmd=./bins/engine_v12 name=v12 \
+  -engine cmd=stockfish name=sf2200 option.UCI_LimitStrength=true option.UCI_Elo=2200 option.Threads=1 option.Hash=16 \
+  -each proto=uci tc=60+0.6 \
+  -openings file=8moves_v3.pgn format=pgn order=random \
+  -rounds 100 -games 2 -repeat \
+  -concurrency 2 -recover \
+  -pgnout file=v12_vs_sf2200.pgn
+```
+
+Start with a short run (`-rounds 10`, about 25 minutes) to find a `UCI_Elo` where the engine scores between about 35% and 65%, then do the full 200 games at that level (about 4.5 hours).
 
 ## Playing on Lichess
 
