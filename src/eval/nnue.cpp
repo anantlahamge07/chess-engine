@@ -15,9 +15,26 @@ int32_t NNUE::foward(const Accumulator& stm_acc, const Accumulator& nstm_acc) {
     }
 
     result += output_bias;
-
     result *= SCALE;
     result /= (QA * QB);
     return result;
 }
+int NNUE::calculateIndex(SquareIndex sq, PieceType type, Color sideToMove) {
+    return (static_cast<int>(sideToMove)) * 64 * 6 + (static_cast<int>(type)) * 64 + sq.square;
+}
 
+
+// Note: because of the activation function these efficient updated can only be performed on the first hidden layer
+void NNUE::accumulatorAdd(Accumulator& accumulator, size_t index) {
+    for (size_t i = 0; i < HL_SIZE; i++)
+    {
+        accumulator.values[i] += this->accumulator_weights[index][i];
+    }
+    
+}
+void NNUE::accumulatorSub(Accumulator& accumulator, size_t index) {
+    for (size_t i = 0; i < HL_SIZE; i++)
+    {
+        accumulator.values[i] -= this->accumulator_weights[index][i];
+    }
+}

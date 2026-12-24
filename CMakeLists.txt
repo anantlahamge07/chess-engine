@@ -20,6 +20,8 @@ add_library(engine
     src/search/alphabeta.cpp
     src/core/zobrist.cpp
     src/search/tt.cpp
+    src/eval/nnue.cpp
+    src/eval/activation.cpp
 )
 target_include_directories(engine PUBLIC include)
 target_compile_options(engine PRIVATE -Wall -Wextra)
