@@ -18,8 +18,8 @@ class NNUE {
 
 
         NNUE() = default;
-        int32_t foward(const Accumulator& stm_acc, const Accumulator& nstm_acc);
-        int calculateIndex(SquareIndex sq, PieceType type, Color sideToMove);
+        int32_t forward(const Accumulator& stm_acc, const Accumulator& nstm_acc);
+        int calculateIndex(const Position& position, SquareIndex sq, PieceType type, Color sideToMove);
         void accumulatorAdd(Accumulator& accumulator, size_t index);
         void accumulatorSub(Accumulator& accumulator, size_t index);
 };
