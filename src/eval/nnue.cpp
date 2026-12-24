@@ -19,12 +19,12 @@ int32_t NNUE::forward(const Accumulator& stm_acc, const Accumulator& nstm_acc) {
     result /= (QA * QB);
     return result;
 }
-int NNUE::calculateIndex(SquareIndex sq, PieceType type, Color sideToMove) {
-    if (sideToMove == Color::BLACK) {
-        sideToMove = Color::WHITE;
-        sq.square ^ 56; // if black to move flip the square vertically
+int NNUE::calculateIndex(SquareIndex sq, PieceType type, int pieceColor, Color perspective) {
+    if (perspective == Color::BLACK) {
+        pieceColor =  (1 - pieceColor);
+        sq.square ^= 56; // if black to move flip the square vertically
     }
-    return (static_cast<int>(sideToMove)) * 64 * 6 + (static_cast<int>(type)) * 64 + sq.square;
+    return (pieceColor) * 64 * 6 + (static_cast<int>(type) - 1) * 64 + sq.square;
 }
 
 
