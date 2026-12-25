@@ -58,17 +58,17 @@ void NNUE::accumulatorSub(Accumulator& accumulator, size_t index) {
     }
 }
 
-void NNUE::helperForUpdate(const AccumulatorPair& previouAcc, AccumulatorPair& currentAcc, bool turnOn, const Piece& piece, SquareIndex& sq) {
+void NNUE::helperForUpdate(AccumulatorPair& acc, bool turnOn, const Piece& piece, SquareIndex& sq) {
     int indexAsWhite = calculateIndex(sq, piece.type, static_cast<int>(piece.color), Color::WHITE);
     int indexAsBlack = calculateIndex(sq, piece.type, static_cast<int>(piece.color), Color::BLACK);
     if (turnOn) {
         // incremental updates for the piece on from (turning on)
-        accumulatorAdd(currentAcc.white, indexAsWhite);
-        accumulatorAdd(currentAcc.black, indexAsBlack);
+        accumulatorAdd(acc.white, indexAsWhite);
+        accumulatorAdd(acc.black, indexAsBlack);
     } else {
         // incremental updates for the piece on from (turning off)
-        accumulatorSub(currentAcc.white, indexAsWhite);
-        accumulatorSub(currentAcc.black, indexAsBlack);
+        accumulatorSub(acc.white, indexAsWhite);
+        accumulatorSub(acc.black, indexAsBlack);
     }
 }
 void NNUE::update(const AccumulatorPair& previouAcc, AccumulatorPair& currentAcc, const Move& move, const Piece& movingPiece, const  Piece& capturedPiece) {
@@ -77,21 +77,29 @@ void NNUE::update(const AccumulatorPair& previouAcc, AccumulatorPair& currentAcc
     currentAcc.white = previouAcc.white;
     SquareIndex from = move.from;
     SquareIndex to = move.to;
-    NNUE::helperForUpdate(previouAcc, currentAcc, false, movingPiece, from);
+    NNUE::helperForUpdate(currentAcc, false, movingPiece, from);
     uint8_t square = to.square;
     SquareIndex rookIndexFrom;
     SquareIndex rookIndexTo;
     Piece rook;
     Piece promotion;
+    SquareIndex besidePawn;
+    if (move.moveFlags == MoveFlags::EN_PASSANT) { // if en passant
+        if (movingPiece.color == Color::WHITE) {
+            besidePawn.square = move.to.square - 8;
+        } else {
+            besidePawn.square = move.to.square + 8;
+        }
+    }
     if (capturedPiece.type != PieceType::NONE) { // if it is a capture
-        NNUE::helperForUpdate(previouAcc, currentAcc, false, capturedPiece, to);
+        if (move.moveFlags == MoveFlags::EN_PASSANT) {
+            NNUE::helperForUpdate(currentAcc, false, capturedPiece, besidePawn);
+        } else {
+            NNUE::helperForUpdate(currentAcc, false, capturedPiece, to);
+        }
     }
     switch (move.moveFlags)
     {
-    case MoveFlags::NONE:
-        NNUE::helperForUpdate(previouAcc, currentAcc, true, movingPiece, to);
-        helperForUpdate(previouAcc, currentAcc, true, movingPiece, to);
-        break;
     case MoveFlags::CASTLE:
         switch (square)
         {
@@ -116,18 +124,21 @@ void NNUE::update(const AccumulatorPair& previouAcc, AccumulatorPair& currentAcc
         }
         rook.color = movingPiece.color;
         rook.type = PieceType::ROOK;
-        NNUE::helperForUpdate(previouAcc, currentAcc, false, rook, rookIndexFrom);
-        NNUE::helperForUpdate(previouAcc, currentAcc, true, rook, rookIndexTo);
+        NNUE::helperForUpdate(currentAcc, false, rook, rookIndexFrom);
+        NNUE::helperForUpdate(currentAcc, true, rook, rookIndexTo);
         break;
     case MoveFlags::PROMOTION:
         promotion.color = movingPiece.color;
         promotion.type = move.promotion;
-        NNUE::helperForUpdate(previouAcc, currentAcc, true, promotion, to); // add the promoted piece
+        NNUE::helperForUpdate(currentAcc, true, promotion, to); // add the promoted piece
+        break;
+    case MoveFlags::EN_PASSANT:
+        
         break;
     default:
         break;
     }
     if (move.moveFlags != MoveFlags::PROMOTION) { // add the piece on to except for the promotion
-        NNUE::helperForUpdate(previouAcc, currentAcc, true, movingPiece, to);
+        NNUE::helperForUpdate(currentAcc, true, movingPiece, to);
     }
 }

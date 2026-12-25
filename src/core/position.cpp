@@ -370,51 +370,51 @@ std::optional<UndoInfo> Position::makeMove(Move move) {
     switch (moveFlag)
     {
         case MoveFlags::CASTLE:
-        this->board.placePiece(piece, move.to); // move the king to the destination
-        // TODO:: create a helper for this
-        switch (square)
-        {
-            case 6: // right white rook
-            rookIndexFrom.square = square + 1; // rook from
-            rookIndexTo.square = square - 1; // rook destination
-            break;
-            case 2: // left white rook
-            rookIndexFrom.square = square - 2; // rook from
-            rookIndexTo.square = square + 1; // rook destination
-            break;
-            case 62: // right black rook
-            rookIndexFrom.square = square + 1; // rook from
-            rookIndexTo.square = square - 1; // rook destination
-            break;
-            case 58: // left black rook
-            rookIndexFrom.square = square - 2; // rook from
-            rookIndexTo.square = square + 1; // rook destination
+            this->board.placePiece(piece, move.to); // move the king to the destination
+            // TODO:: create a helper for this
+            switch (square)
+            {
+                case 6: // right white rook
+                rookIndexFrom.square = square + 1; // rook from
+                rookIndexTo.square = square - 1; // rook destination
                 break;
-                default:
+                case 2: // left white rook
+                rookIndexFrom.square = square - 2; // rook from
+                rookIndexTo.square = square + 1; // rook destination
                 break;
+                case 62: // right black rook
+                rookIndexFrom.square = square + 1; // rook from
+                rookIndexTo.square = square - 1; // rook destination
+                break;
+                case 58: // left black rook
+                rookIndexFrom.square = square - 2; // rook from
+                rookIndexTo.square = square + 1; // rook destination
+                    break;
+                    default:
+                    break;
             }
-            // incremental updates for castle
-            this->hash ^= Zobrist::pieceTT[static_cast<int>(piece.color)][static_cast<int>(PieceType::KING) - 1][move.to.square]; // the king
-            this->hash ^= Zobrist::pieceTT[static_cast<int>(piece.color)][static_cast<int>(PieceType::ROOK) - 1][rookIndexFrom.square]; // the rook from
-            this->hash ^= Zobrist::pieceTT[static_cast<int>(piece.color)][static_cast<int>(PieceType::ROOK) - 1][rookIndexTo.square]; // the rook to
-            this->board.movePiece(rookIndexFrom, rookIndexTo); // move the rook 
-            break;
+                // incremental updates for castle
+                this->hash ^= Zobrist::pieceTT[static_cast<int>(piece.color)][static_cast<int>(PieceType::KING) - 1][move.to.square]; // the king
+                this->hash ^= Zobrist::pieceTT[static_cast<int>(piece.color)][static_cast<int>(PieceType::ROOK) - 1][rookIndexFrom.square]; // the rook from
+                this->hash ^= Zobrist::pieceTT[static_cast<int>(piece.color)][static_cast<int>(PieceType::ROOK) - 1][rookIndexTo.square]; // the rook to
+                this->board.movePiece(rookIndexFrom, rookIndexTo); // move the rook 
+                break;
             case MoveFlags::DOUBLE_PAWN_PUSH:
-            this->hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(PieceType::PAWN) - 1][move.to.square];
-            this->board.placePiece(piece, move.to);
-            if (this->sideToMove == Color::WHITE) {
-                this->enPassantSquare.square = move.from.square + 8; // for the white side
-            } else {
-                this->enPassantSquare.square = move.from.square - 8; // for the black side
-            }
-            this->hash ^= Zobrist::enPassantTT[(move.from.square % 8)]; // XOR only the file
-            break;
+                this->hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(PieceType::PAWN) - 1][move.to.square];
+                this->board.placePiece(piece, move.to);
+                if (this->sideToMove == Color::WHITE) {
+                    this->enPassantSquare.square = move.from.square + 8; // for the white side
+                } else {
+                    this->enPassantSquare.square = move.from.square - 8; // for the black side
+                }
+                this->hash ^= Zobrist::enPassantTT[(move.from.square % 8)]; // XOR only the file
+                break;
             
             case MoveFlags::EN_PASSANT:
-            this->hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(piece.type) - 1][move.to.square];
-            this->board.placePiece(piece, move.to); // capture the piece
-            this->board.removePiece(besidePawn); // also remove the pawn beside it
-            break;
+                this->hash ^= Zobrist::pieceTT[static_cast<int>(this->sideToMove)][static_cast<int>(piece.type) - 1][move.to.square];
+                this->board.placePiece(piece, move.to); // capture the piece
+                this->board.removePiece(besidePawn); // also remove the pawn beside it
+                break;
             case MoveFlags::PROMOTION:
         Piece promotion;
         promotion.color = this->sideToMove;
