@@ -16,6 +16,9 @@ int main(void)
 {
 
     NNUE nnue;
+    if (!nnue.weightLoader(std::filesystem::path(NET_DIR) / "v13.bin")) {
+        std::cerr << "The weights could not be loaded\n";
+    }
     // initialise the TT tables
     Zobrist::init();
     tt.resize(64);

@@ -211,8 +211,12 @@ namespace AlphaBeta
         }
         bool isNull = nullAllowed &&
                     depth >= 3 &&
-                    !isPVNode && // not a PV node
-                    evaluation::evalSmarter(position) >= beta;
+                    !isPVNode; // not a PV node
+        if (position.getSideToMove() == Color::WHITE) {
+            isNull = isNull && (nnue.forward_avx(searchInfo.stack[distance].white, searchInfo.stack[distance].black) >= beta);
+        } else {
+            isNull = isNull && (nnue.forward_avx(searchInfo.stack[distance].black, searchInfo.stack[distance].white) >= beta);
+        }
         if (isNull && !isInCheck) {
             bool hasAtleast = false;
             // check whether the side to move has at other pieces than just pawns and king
@@ -382,8 +386,14 @@ namespace AlphaBeta
         if (searchInfo.stopped) {
             return 0;
         }
-        // this is the score the side to move gets, if it doesn't capture anything
-        int standPat = evaluation::evalSmarter(position); // eval this position as it is
+        int standPat = 0;
+        if (position.getSideToMove() == Color::WHITE) {
+            // this is the score the side to move gets, if it doesn't capture anything
+            standPat = nnue.forward_avx(searchInfo.stack[distance].white, searchInfo.stack[distance].black); // eval this position as it is
+            
+        } else {
+            standPat = nnue.forward_avx(searchInfo.stack[distance].black, searchInfo.stack[distance].white); // eval this position as it is
+        }
         int score;
         if (standPat >= beta) { // the opponent would never allow this position, so stop search exactly like the beta case in alpha beta
             return beta;
