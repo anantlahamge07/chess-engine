@@ -1,6 +1,7 @@
 #include "../../include/eval/nnue.hpp"
 #include "../../include/eval/activation.hpp"
 #include "../../include/core/types.hpp"
+#include <fstream>
 
 void NNUE::init(Accumulator& acc, const Position& position, Color perspective) {
     for (size_t i = 0; i < HL_SIZE; i++)
@@ -19,6 +20,8 @@ void NNUE::init(Accumulator& acc, const Position& position, Color perspective) {
     }
     
 }
+
+// TODO: add SIMD (AVX)
 int32_t NNUE::forward(const Accumulator& stm_acc, const Accumulator& nstm_acc) {
 
     int32_t result = 0;
@@ -141,4 +144,17 @@ void NNUE::update(const AccumulatorPair& previouAcc, AccumulatorPair& currentAcc
     if (move.moveFlags != MoveFlags::PROMOTION) { // add the piece on to except for the promotion
         NNUE::helperForUpdate(currentAcc, true, movingPiece, to);
     }
+}
+bool NNUE::weightLoader(const fs::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file.is_open()) { // cannot open the file
+        return false;
+    }
+
+    file.read(reinterpret_cast<char*>(accumulator_weights), sizeof(accumulator_weights));
+    file.read(reinterpret_cast<char*>(accumulator_bias), sizeof(accumulator_bias));
+    file.read(reinterpret_cast<char*>(output_weights), sizeof(output_weights));
+    file.read(reinterpret_cast<char*>(output_bias), sizeof(output_bias));
+
+    return file.peek() == EOF; // return if the file is used up or not
 }

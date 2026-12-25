@@ -2,6 +2,9 @@
 #include <cstdint>
 #include "../core/types.hpp"
 #include "../core/position.hpp"
+#include <filesystem> // for std::path
+namespace fs = std::filesystem;
+
 class NNUE {
 
     private:
@@ -25,4 +28,5 @@ class NNUE {
         void accumulatorSub(Accumulator& accumulator, size_t index);
         void helperForUpdate(AccumulatorPair& acc, bool turnOn, const Piece& piece, SquareIndex& sq);
         void update(const AccumulatorPair& previouAcc, AccumulatorPair& currentAcc, const Move& move, const Piece& movingPiece, const  Piece& capturedPiece);
+        bool weightLoader(const fs::path& path);
 };
