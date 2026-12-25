@@ -2,12 +2,14 @@
 #include "../../include/search/negamax.hpp"
 #include "../../include/search/tt.hpp"
 #include "../../include/eval/evaluate.hpp"
+#include "../../include/eval/nnue.hpp"
 #include "../../include/movegen/move_generator.hpp"
 #include <algorithm> // for std::sort, std::find_if and std::rotate
 #include <cmath>
 namespace AlphaBeta
 {
 
+    NNUE nnue;
     void computeLogValues() {
         for (size_t i = 1; i < 64; i++)
         {
@@ -63,6 +65,15 @@ namespace AlphaBeta
         return captures;
     }
     std::optional<Move> bestMove(Position& position, int depth, SearchInfo& searchInfo, const std::optional<Move>& lastBest) {
+        Accumulator white;
+        Accumulator black;
+        nnue.init(white, position, Color::WHITE);
+        nnue.init(black, position, Color::BLACK);
+        AccumulatorPair accumulatorPair;
+        accumulatorPair.white = white;
+        accumulatorPair.black = black;
+        searchInfo.stack[0] = accumulatorPair;
+
         std::optional<Move> result;
         if (depth <= 0) return result; // no best move at depth <= 0
         Move bestMove;
@@ -102,13 +113,18 @@ namespace AlphaBeta
         }
         uint8_t i = 0;
         bool isFirst = false;
-        for (Capture scoredMove: movesWithScores) {
+        for (Capture capture: movesWithScores) {
             if (i == 0) {
                 i++;
                 isFirst = true;
             }
-            std::optional<UndoInfo> undoInfo = position.makeMove(scoredMove.move); // make the move
+            std::optional<UndoInfo> undoInfo = position.makeMove(capture.move); // make the move
             if (!undoInfo.has_value()) continue;
+
+            // update the network
+            Piece movingPiece = position.getBoard().retrievePiece(capture.move.from);
+            Piece capturedPiece = position.getBoard().retrievePiece(capture.move.to);
+            nnue.update(searchInfo.stack[0], searchInfo.stack[1], capture.move, movingPiece, capturedPiece);
 
             if (isFirst) { // just the first move
                 isFirst = false;
@@ -124,10 +140,10 @@ namespace AlphaBeta
             }
 
             if (score > alpha) { // update alpha and the best move
-                bestMove = scoredMove.move;
+                bestMove = capture.move;
                 alpha = score;
             }
-            position.undoMove(scoredMove.move, undoInfo.value()); // undo the move
+            position.undoMove(capture.move, undoInfo.value()); // undo the move
             if (searchInfo.stopped) { // this depth didn't finish
                 return std::nullopt;
             }
@@ -213,6 +229,10 @@ namespace AlphaBeta
             }
             if (hasAtleast) {
                 std::optional<UndoInfo> undoInfo = position.makeNullMove();
+
+                // update stack of accumulators
+                searchInfo.stack[distance + 1] = searchInfo.stack[distance];
+
                 score = -(alphaBeta(position, depth - 1 - R, distance + 1, searchInfo, -beta, -beta + 1, false));
                 position.undoNullMove(undoInfo.value());
                 if (searchInfo.stopped) {
@@ -269,6 +289,11 @@ namespace AlphaBeta
             }
             j++;
             if (!undoInfo.has_value()) continue;
+
+            // update the network
+            Piece movingPiece = position.getBoard().retrievePiece(capture.move.from);
+            Piece capturedPiece = position.getBoard().retrievePiece(capture.move.to);
+            nnue.update(searchInfo.stack[distance], searchInfo.stack[distance + 1], capture.move, movingPiece, capturedPiece);
 
             if (isFirst) { // search full window for the first move (PVS)
                 isFirst = false;
@@ -375,6 +400,11 @@ namespace AlphaBeta
         {
             std::optional<UndoInfo> undoInfo = position.makeMove(capture.move); // play the move
             if (!undoInfo.has_value()) continue;
+
+            // update the network
+            Piece movingPiece = position.getBoard().retrievePiece(capture.move.from);
+            Piece capturedPiece = position.getBoard().retrievePiece(capture.move.to);
+            nnue.update(searchInfo.stack[distance], searchInfo.stack[distance + 1], capture.move, movingPiece, capturedPiece);
 
             // my score = -(my opponent's best score after my move)
             score = -(quiescence(position, distance + 1, searchInfo, -beta, -alpha));
