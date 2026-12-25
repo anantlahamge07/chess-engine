@@ -122,9 +122,9 @@ namespace AlphaBeta
             }
             // update the network
             movingPiece = position.getBoard().retrievePiece(capture.move.from);
-            capturedPiece = position.getBoard().retrievePiece(capture.move.to);
             std::optional<UndoInfo> undoInfo = position.makeMove(capture.move); // make the move
             if (!undoInfo.has_value()) continue;
+            capturedPiece = undoInfo.value().piece;
 
             nnue.update(searchInfo.stack[0], searchInfo.stack[1], capture.move, movingPiece, capturedPiece);
 
@@ -275,7 +275,6 @@ namespace AlphaBeta
         Piece capturedPiece;
         for (Capture capture: captures) {
             movingPiece = position.getBoard().retrievePiece(capture.move.from);
-            capturedPiece = position.getBoard().retrievePiece(capture.move.to);
             std::optional<UndoInfo> undoInfo = position.makeMove(capture.move); // play the move
             bool ifReduced = (j >= 3) // not one of the first 3 moves
             && (depth >= 3)
@@ -295,6 +294,7 @@ namespace AlphaBeta
             }
             j++;
             if (!undoInfo.has_value()) continue;
+            capturedPiece = undoInfo.value().piece;
 
             // update the network
             nnue.update(searchInfo.stack[distance], searchInfo.stack[distance + 1], capture.move, movingPiece, capturedPiece);
@@ -404,12 +404,12 @@ namespace AlphaBeta
         Piece capturedPiece;
         for (Capture capture: captures)
         {
+            movingPiece = position.getBoard().retrievePiece(capture.move.from);
             std::optional<UndoInfo> undoInfo = position.makeMove(capture.move); // play the move
             if (!undoInfo.has_value()) continue;
+            capturedPiece = undoInfo.value().piece;
 
             // update the network
-            movingPiece = position.getBoard().retrievePiece(capture.move.from);
-            capturedPiece = position.getBoard().retrievePiece(capture.move.to);
             nnue.update(searchInfo.stack[distance], searchInfo.stack[distance + 1], capture.move, movingPiece, capturedPiece);
 
             // my score = -(my opponent's best score after my move)
