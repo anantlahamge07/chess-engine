@@ -24,7 +24,7 @@ add_library(engine
     src/eval/activation.cpp
 )
 target_include_directories(engine PUBLIC include)
-target_compile_options(engine PRIVATE -Wall -Wextra)
+target_compile_options(engine PRIVATE -Wall -Wextra -march=native)
 
 add_executable(chess main.cpp)
 target_compile_definitions(chess PRIVATE NET_DIR="${CMAKE_SOURCE_DIR}/nets")
