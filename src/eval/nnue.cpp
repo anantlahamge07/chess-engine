@@ -2,12 +2,12 @@
 #include "../../include/eval/activation.hpp"
 #include "../../include/core/types.hpp"
 
-void NNUE::init(Accumulator& acc, Position& position, Color perspective) {
+void NNUE::init(Accumulator& acc, const Position& position, Color perspective) {
     for (size_t i = 0; i < HL_SIZE; i++)
     {
         acc.values[i] = accumulator_bias[i];
     }
-    for (size_t i = 0; i < 64; i++)
+    for (uint8_t i = 0; i < 64; i++)
     {
         SquareIndex s = {.square = i};
         Piece piece = position.getBoard().retrievePiece(s);

@@ -18,7 +18,7 @@ class NNUE {
 
 
         NNUE() = default;
-        void init(Accumulator& acc, Position& position, Color perspective);
+        void init(Accumulator& acc, const Position& position, Color perspective);
         int32_t forward(const Accumulator& stm_acc, const Accumulator& nstm_acc);
         int calculateIndex(SquareIndex sq, PieceType type, int pieceColor, Color perspective) const;
         void accumulatorAdd(Accumulator& accumulator, size_t index);
