@@ -2,8 +2,9 @@
 #include "../../include/eval/activation.hpp"
 #include "../../include/core/types.hpp"
 #include <fstream>
+#include <immintrin.h>
 
-namespace fs = std::filesystem;
+
 
 void NNUE::init(Accumulator& acc, const Position& position, Color perspective) {
     for (size_t i = 0; i < HL_SIZE; i++)
@@ -39,6 +40,50 @@ int32_t NNUE::forward(const Accumulator& stm_acc, const Accumulator& nstm_acc) {
     result *= SCALE;
     result /= (QA * QB);
     return result;
+}
+int32_t NNUE::forward_avx(const Accumulator& stm_acc, const Accumulator& nstm_acc) {
+
+    __m256i result = _mm256_setzero_si256(); // register holding 16 0 valued integers (the result, would be then updated in the loop)
+    __m256i zeros = _mm256_setzero_si256(); // register holding 16 0 valued integers(a constant)
+    __m256i QAs = _mm256_setzero_si256(); // register holding 16 256 valued integers
+    __m256i outputBias = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(output_bias));
+    for (size_t i = 0; i < HL_SIZE/16; i += 16)
+    {
+        // load the 16 weights at once
+        __m256i outWeights = _mm256_load_si256(reinterpret_cast<const __m256i*> (output_weights[i]));
+
+        // load the 16 accumulator values at once
+        __m256i stm_acc_values = _mm256_load_si256(reinterpret_cast<const __m256i*> (stm_acc.values[i]));
+        __m256i nstm_acc_values = _mm256_load_si256(reinterpret_cast<const __m256i*> (nstm_acc.values[i]));
+
+        // apply the CReLU
+        __m256i CReLUs =_mm256_max_epi16(stm_acc_values, zeros);
+        CReLUs =_mm256_min_epi16(stm_acc_values, QAs);
+        __m256i CReLUn =_mm256_max_epi16(nstm_acc_values, zeros);
+        CReLUn =_mm256_min_epi16(nstm_acc_values, QAs);
+
+        // add them
+        // Note:: here I used madd instead of mul, it multiplies all the the 16 pairs of numbers and then sums up the neighbors giving us 8 int32 values
+        __m256i mul1 = _mm256_madd_epi16(CReLUs, outWeights);
+        __m256i mul2 = _mm256_madd_epi16(CReLUn, outWeights);
+        result = _mm256_add_epi32(result, mul1);
+        result = _mm256_add_epi32(result, mul2);
+
+    }
+
+    int32_t res = 0;
+    int32_t sum[8];
+    // add all the partial sums
+    _mm256_store_si256(reinterpret_cast<__m256i*> (sum), result);
+    for (size_t i = 0; i < 8; i++)
+    {
+        res += sum[i];
+    }
+    res += output_bias;
+    res *= SCALE;
+    res /= (QA * QB);
+    
+    return res;
 }
 int NNUE::calculateIndex(SquareIndex sq, PieceType type, int pieceColor, Color perspective) const {
     if (perspective == Color::BLACK) {
