@@ -81,6 +81,10 @@ inline Position makePosition(std::initializer_list<Placement> pieces, Color side
     return position;
 }
 
+// The net the tests use. NET_DIR comes from CMakeLists.txt. If the engine
+// (main.cpp) gets a new net, change the file name here too.
+inline const std::string NET_FILE = std::string(NET_DIR) + "/v13.bin";
+
 inline int passed = 0;
 inline int failed = 0;
 

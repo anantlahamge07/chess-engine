@@ -48,7 +48,9 @@ add_executable(tests
     tests/stringToMoveTests.cpp
     tests/alphaBetaTests.cpp
     tests/nullMoveTests.cpp
+    tests/nnueTests.cpp
 )
+target_compile_definitions(tests PRIVATE NET_DIR="${CMAKE_SOURCE_DIR}/nets")
 target_link_libraries(tests PRIVATE engine)
 
 # speed benchmark (see bench/bench.cpp)

@@ -5,6 +5,7 @@
 #include "../include/core/zobrist.hpp"
 #include "../include/search/tt.hpp"
 #include "../include/search/alphabeta.hpp"
+#include "../include/eval/nnue.hpp"
 
 void runMoveGenTests();
 void runFenTests();
@@ -21,11 +22,17 @@ void runStringToMoveTests();
 void runAlphaBetaTests();
 void runEvalSmarterTests();
 void runNullMoveTests();
+void runNnueTests();
 
 int main() {
     Zobrist::init(); // initialize the Zobrist keys in the beginning
     tt.resize(16);   // the search probes the transposition table, so it needs a size (main.cpp does the same)
     AlphaBeta::computeLogValues(); // fillup the log values
+    NNUE nnue;
+    if (!nnue.weightLoader(NET_FILE)) { // the search evaluates with the net, so without it many tests fail
+        std::cout << "[FAIL] could not load the net " << NET_FILE << "\n";
+        failed++;
+    }
     std::cout << "--- move generator ---\n";
     runMoveGenTests();
     std::cout << "\n--- FEN ---\n";
@@ -56,6 +63,8 @@ int main() {
     runEvalSmarterTests();
     std::cout << "\n--- null move ---\n";
     runNullMoveTests();
+    std::cout << "\n--- NNUE ---\n";
+    runNnueTests();
     std::cout << "\n" << passed << " passed, " << failed << " failed\n";
     return failed == 0 ? 0 : 1;
 }

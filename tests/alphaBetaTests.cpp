@@ -9,6 +9,10 @@
 //  repetition detection, a transposition table, PVS and null-move pruning.
 //  The reference in this file (referenceSearch) is a plain full-width
 //  search with the same rules but none of the pruning:
+//    - the evaluation is the net, but calculated from scratch for every
+//      position (NNUE::init + the plain NNUE::forward). The search uses
+//      NNUE::update + NNUE::forward_avx, so a mistake in either of them
+//      makes the scores differ too.
 //    - depth 0: quiescence = max(stand pat, every capture), no mate check
 //      (computed with textbook alpha-beta, which is exact with a full window)
 //    - a position that already occurred on the line scores 0
@@ -40,7 +44,8 @@
 //       no move and the position is unchanged
 //    7. deeper searches (depth 4-5, null-move pruning active): mates and
 //       free pieces are still found, the position (including the hash and
-//       the hash history) is unchanged, also with a zero window at the root
+//       the hash history) is unchanged, also with a zero window at the root;
+//       and no accumulator is read before it was written (null move copy)
 //
 //  Searches in groups 1-5 get an unlimited time budget, so time management
 //  never interferes with the results.
@@ -49,7 +54,7 @@
 #include "search/alphabeta.hpp"
 #include "search/negamax.hpp"
 #include "search/tt.hpp"
-#include "eval/evaluate.hpp"
+#include "eval/nnue.hpp"
 #include <algorithm>
 
 #include <chrono>
@@ -62,6 +67,9 @@ namespace {
 
 constexpr int64_t FULL = 1000000;           // full window (-FULL, +FULL), same as INF
 constexpr long long MATE_THRESHOLD = 50000;
+// The reference calculates every score from scratch, which is slow on purpose,
+// so the tests that use it get more time than the default of 2 seconds.
+constexpr unsigned REFERENCE_SECONDS = 60;
 
 const std::string START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const std::string KIWIPETE = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
@@ -91,6 +99,24 @@ bool fail(const std::string& name, const std::string& message) {
 bool load(const std::string& name, Position& position, const std::string& fen) {
     if (position.fen(fen)) return true;
     return fail(name, "fen() rejected the test position: " + fen);
+}
+
+// The net's score for the side to move, calculated from scratch.
+long long evaluateFromScratch(const Position& position) {
+    static NNUE nnue;
+    static AccumulatorPair acc;
+    nnue.init(acc.white, position, Color::WHITE);
+    nnue.init(acc.black, position, Color::BLACK);
+    return position.getSideToMove() == Color::WHITE ? nnue.forward(acc.white, acc.black)
+                                                    : nnue.forward(acc.black, acc.white);
+}
+
+// bestMove fills the first accumulators itself. alphaBeta expects them to be
+// there already, so the tests that call alphaBeta directly have to do it.
+void prepareAccumulators(const Position& position, SearchInfo& info, int distance) {
+    NNUE nnue;
+    nnue.init(info.stack[distance].white, position, Color::WHITE);
+    nnue.init(info.stack[distance].black, position, Color::BLACK);
 }
 
 // A SearchInfo that never runs out of time (budget of about a year).
@@ -141,7 +167,7 @@ std::vector<Move> orderedCaptures(Position& position) {
 // alpha-beta, because a full-width capture search explodes in tactical
 // positions; with the full window it still returns the exact value.
 long long referenceQuiescence(Position& position, long long alpha, long long beta) {
-    long long best = evaluation::evalSmarter(position);
+    long long best = evaluateFromScratch(position);
     if (best >= beta) return best;
     if (best > alpha) alpha = best;
     for (const Move& move : orderedCaptures(position)) {
@@ -185,6 +211,7 @@ long long reference(Position& position, int depth, int distance = 0) {
 long long alphaBeta(Position& position, int depth, int64_t alpha, int64_t beta, int distance = 0) {
     tt.clear();
     SearchInfo info = noTimeLimit();
+    prepareAccumulators(position, info, distance);
     return static_cast<long long>(AlphaBeta::alphaBeta(position, depth, distance, info, alpha, beta));
 }
 
@@ -232,7 +259,8 @@ std::string listScores(const std::vector<std::pair<std::string, long long>>& sco
 
 //  1. Same score as the reference
 
-void checkSameScore(const std::string& name, const std::string& fen, int depth, unsigned seconds = 2) {
+void checkSameScore(const std::string& name, const std::string& fen, int depth,
+                    unsigned seconds = REFERENCE_SECONDS) {
     std::string fullName = name + ", depth " + std::to_string(depth);
     runIsolated(fullName, [&]() -> bool {
         Position position;
@@ -250,7 +278,7 @@ void testSameScore() {
     checkSameScore("same as reference (Kiwipete)", KIWIPETE, 1);
     for (int depth = 1; depth <= 3; depth++) checkSameScore("same as reference (position 3)", POSITION_3, depth);
     checkSameScore("same as reference (position 4, in check)", POSITION_4, 1);
-    checkSameScore("same as reference (position 4, in check)", POSITION_4, 2, 10);
+    checkSameScore("same as reference (position 4, in check)", POSITION_4, 2);
     for (int depth = 1; depth <= 2; depth++) checkSameScore("same as reference (Italian game)", ITALIAN, depth);
     for (int depth = 1; depth <= 3; depth++) checkSameScore("same as reference (free queen)", FREE_QUEEN, depth);
     for (int depth = 1; depth <= 3; depth++) checkSameScore("same as reference (defended pawn)", DEFENDED_PAWN, depth);
@@ -292,7 +320,7 @@ void checkWindow(const std::string& name, const std::string& fen, int depth, int
         }
         if (r == v) return pass(fullName);
         return fail(fullName, "score inside the window, so the exact score was expected. " + context);
-    });
+    }, REFERENCE_SECONDS);
 }
 
 void testWindows() {
@@ -356,7 +384,8 @@ void testUnchanged() {
 // bestMove must pick a move whose reference score equals the best reference score.
 // (When several moves are equally good, any of them is fine.)
 void checkBestMove(const std::string& name, const std::string& fen, int depth,
-                   std::optional<long long> minimumScore = std::nullopt, unsigned seconds = 2) {
+                   std::optional<long long> minimumScore = std::nullopt,
+                   unsigned seconds = REFERENCE_SECONDS) {
     std::string fullName = name + ", depth " + std::to_string(depth);
     runIsolated(fullName, [&]() -> bool {
         Position position;
@@ -424,7 +453,7 @@ void testBestMove() {
     checkBestMove("best move (start position)", START, 3);
     checkBestMove("best move (Kiwipete)", KIWIPETE, 1);
     checkBestMove("best move (position 3)", POSITION_3, 3);
-    checkBestMove("best move (position 4, in check)", POSITION_4, 2, std::nullopt, 10);
+    checkBestMove("best move (position 4, in check)", POSITION_4, 2);
     checkBestMove("best move (Italian game)", ITALIAN, 2);
 
     checkBestMove("finds mate in 1 (back rank, white)", MATE_IN_1, 2, MATE_THRESHOLD);
@@ -449,6 +478,7 @@ void checkFewerNodes(const std::string& name, const std::string& fen, int depth)
         negamax::negamax(position, depth, 0, negamaxInfo);
         tt.clear();
         SearchInfo alphaBetaInfo = noTimeLimit();
+        prepareAccumulators(position, alphaBetaInfo, 0);
         AlphaBeta::alphaBeta(position, depth, 0, alphaBetaInfo, -FULL, FULL);
         std::string counts = "negamax " + std::to_string(negamaxInfo.counter) + " nodes, alphaBeta "
                              + std::to_string(alphaBetaInfo.counter) + " nodes";
@@ -537,6 +567,35 @@ void checkDeepMate(const std::string& name, const std::string& fen, int depth) {
     }, 20);
 }
 
+// Every stack entry has to be written before the search reads it. So it must not
+// matter what is in the other entries beforehand: the score and the number of
+// nodes have to be the same with zeros and with garbage in them. This catches a
+// missing update after makeMove or a missing copy after makeNullMove.
+void checkStackIsWrittenFirst(const std::string& name, const std::string& fen, int depth, int64_t alpha, int64_t beta) {
+    std::string fullName = name + ", depth " + std::to_string(depth);
+    runIsolated(fullName, [&]() -> bool {
+        Position position;
+        if (!load(fullName, position, fen)) return false;
+        long long scores[2];
+        long long nodes[2];
+        for (int run = 0; run < 2; run++) {
+            tt.clear();
+            SearchInfo info = noTimeLimit();
+            for (AccumulatorPair& pair : info.stack) {
+                std::fill(std::begin(pair.white.values), std::end(pair.white.values), run == 0 ? 0 : 200);
+                std::fill(std::begin(pair.black.values), std::end(pair.black.values), run == 0 ? 0 : 50);
+            }
+            prepareAccumulators(position, info, 0);
+            scores[run] = AlphaBeta::alphaBeta(position, depth, 0, info, alpha, beta);
+            nodes[run] = info.counter;
+        }
+        if (scores[0] == scores[1] && nodes[0] == nodes[1]) return pass(fullName);
+        return fail(fullName, "the search read an accumulator that was not written before: score "
+                              + std::to_string(scores[0]) + " and " + std::to_string(scores[1]) + ", nodes "
+                              + std::to_string(nodes[0]) + " and " + std::to_string(nodes[1]));
+    }, 20);
+}
+
 void testDeeperSearches() {
     checkDeepMate("finds mate in 1 with null-move pruning", MATE_IN_1, 5);
     checkDeepMate("finds mate in 2 with null-move pruning", MATE_IN_2, 4);
@@ -547,6 +606,10 @@ void testDeeperSearches() {
     checkDeepBestMove("starts mate in 2", MATE_IN_2, 5, { "c6c7", "c6b6" });
     checkDeepBestMove("takes a free queen", FREE_QUEEN, 5, { "d1d5" });
     checkDeepBestMove("king takes a free knight", KING_TAKES_KNIGHT, 5, { "e1d2" });
+
+    checkStackIsWrittenFirst("accumulators written before they are read (start position)", START, 5, -1, 0);
+    checkStackIsWrittenFirst("accumulators written before they are read (Kiwipete)", KIWIPETE, 4, -1000, -999);
+    checkStackIsWrittenFirst("accumulators written before they are read (Italian game)", ITALIAN, 5, -FULL, FULL);
 
     // A zero window at the root lets null-move pruning run at the root itself.
     checkUnchanged("position unchanged, zero window at the root (start position)", START, 5, -1, 0, 20);
