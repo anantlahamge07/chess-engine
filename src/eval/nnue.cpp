@@ -14,7 +14,7 @@ void NNUE::init(Accumulator& acc, Position& position, Color perspective) {
         if (piece.type == PieceType::NONE) {
             continue;
         }
-        int index = calculateIndex(s, piece.type, static_cast<int>(piece.color), (position.getSideToMove()));
+        int index = calculateIndex(s, piece.type, static_cast<int>(piece.color), perspective);
         accumulatorAdd(acc, index);
     }
     
