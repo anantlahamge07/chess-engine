@@ -23,4 +23,6 @@ class NNUE {
         int calculateIndex(SquareIndex sq, PieceType type, int pieceColor, Color perspective) const;
         void accumulatorAdd(Accumulator& accumulator, size_t index);
         void accumulatorSub(Accumulator& accumulator, size_t index);
+        void helperForUpdate(const AccumulatorPair& previouAcc, AccumulatorPair& currentAcc, bool turnOn, const Piece& piece, SquareIndex& sq);
+        void update(const AccumulatorPair& previouAcc, AccumulatorPair& currentAcc, const Move& move, const Piece& movingPiece, const  Piece& capturedPiece);
 };

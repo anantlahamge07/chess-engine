@@ -1,4 +1,5 @@
 #include "../../include/core/position.hpp"
+#include "../../include/eval/nnue.hpp"
 #include "../../include/core/board.hpp"
 #include "../../include/core/zobrist.hpp"
 #include "../../include/movegen/move_generator.hpp"
@@ -324,6 +325,7 @@ void Position::removeRights(SquareIndex squareIndex) {
     }
 }
 std::optional<UndoInfo> Position::makeMove(Move move) {
+
     UndoInfo undoInfo;
     Piece piece = this->board.retrievePiece(move.from);
     Piece capturedPiece = this->board.retrievePiece(move.to); // the piece to be captured

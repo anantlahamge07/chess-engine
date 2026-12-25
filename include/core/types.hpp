@@ -11,6 +11,11 @@ static constexpr int HL_SIZE = 1024; // the hidden layer size
 struct Accumulator {
     int16_t values[HL_SIZE];
 };
+struct AccumulatorPair {
+    Accumulator white;
+    Accumulator black;
+};
+
 // the safety margin for time budget
 constexpr int64_t MOVE_OVERHEAD = 50; // in ms
 enum class Color: uint8_t {
