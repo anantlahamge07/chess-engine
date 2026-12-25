@@ -154,7 +154,8 @@ bool NNUE::weightLoader(const fs::path& path) {
     file.read(reinterpret_cast<char*>(accumulator_weights), sizeof(accumulator_weights));
     file.read(reinterpret_cast<char*>(accumulator_bias), sizeof(accumulator_bias));
     file.read(reinterpret_cast<char*>(output_weights), sizeof(output_weights));
-    file.read(reinterpret_cast<char*>(output_bias), sizeof(output_bias));
+    file.read(reinterpret_cast<char*>(&output_bias), sizeof(output_bias));
 
+    if (!file) return false; // the file is too short
     return file.peek() == EOF; // return if the file is used up or not
 }
