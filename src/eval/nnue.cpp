@@ -2,7 +2,23 @@
 #include "../../include/eval/activation.hpp"
 #include "../../include/core/types.hpp"
 
-
+void NNUE::init(Accumulator& acc, Position& position, Color perspective) {
+    for (size_t i = 0; i < HL_SIZE; i++)
+    {
+        acc.values[i] = accumulator_bias[i];
+    }
+    for (size_t i = 0; i < 64; i++)
+    {
+        SquareIndex s = {.square = i};
+        Piece piece = position.getBoard().retrievePiece(s);
+        if (piece.type == PieceType::NONE) {
+            continue;
+        }
+        int index = calculateIndex(s, piece.type, static_cast<int>(piece.color), (position.getSideToMove()));
+        accumulatorAdd(acc, index);
+    }
+    
+}
 int32_t NNUE::forward(const Accumulator& stm_acc, const Accumulator& nstm_acc) {
 
     int32_t result = 0;
@@ -19,7 +35,7 @@ int32_t NNUE::forward(const Accumulator& stm_acc, const Accumulator& nstm_acc) {
     result /= (QA * QB);
     return result;
 }
-int NNUE::calculateIndex(SquareIndex sq, PieceType type, int pieceColor, Color perspective) {
+int NNUE::calculateIndex(SquareIndex sq, PieceType type, int pieceColor, Color perspective) const {
     if (perspective == Color::BLACK) {
         pieceColor =  (1 - pieceColor);
         sq.square ^= 56; // if black to move flip the square vertically
