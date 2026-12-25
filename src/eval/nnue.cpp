@@ -3,6 +3,8 @@
 #include "../../include/core/types.hpp"
 #include <fstream>
 
+namespace fs = std::filesystem;
+
 void NNUE::init(Accumulator& acc, const Position& position, Color perspective) {
     for (size_t i = 0; i < HL_SIZE; i++)
     {
@@ -157,5 +159,7 @@ bool NNUE::weightLoader(const fs::path& path) {
     file.read(reinterpret_cast<char*>(&output_bias), sizeof(output_bias));
 
     if (!file) return false; // the file is too short
-    return file.peek() == EOF; // return if the file is used up or not
+    auto totalSize = fs::file_size(path); // the total size of the file
+    auto pos = static_cast<std::uintmax_t> (file.tellg());
+    return (totalSize - pos) < 64; // return if the file is used up or not
 }

@@ -3,6 +3,7 @@
 #include "include/core/position.hpp"
 #include "include/core/zobrist.hpp"
 #include "include/search/negamax.hpp"
+#include "include/eval/nnue.hpp"
 #include "include/search/alphabeta.hpp"
 #include "include/search/tt.hpp"
 #include "include/uci/uci_helpers.hpp"
@@ -14,12 +15,12 @@
 int main(void)
 {
 
+    NNUE nnue;
     // initialise the TT tables
     Zobrist::init();
     tt.resize(64);
     AlphaBeta::computeLogValues(); // fillup the log values
     Position position;
-
     std::string input;
     while (true)
     {

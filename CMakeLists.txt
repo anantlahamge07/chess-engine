@@ -27,6 +27,7 @@ target_include_directories(engine PUBLIC include)
 target_compile_options(engine PRIVATE -Wall -Wextra)
 
 add_executable(chess main.cpp)
+target_compile_definitions(chess PRIVATE NET_DIR="${CMAKE_SOURCE_DIR}/nets")
 target_link_libraries(chess PRIVATE engine)
 
 add_executable(tests
