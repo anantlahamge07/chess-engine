@@ -8,7 +8,7 @@ The project is built step by step: every layer (board, move generation, evaluati
 
 - **A strong engine, not just a legal one.** The target is 2500+ Elo on engine rating lists: fast and correct move generation, a deep and efficient search, and a good evaluation.
 - **Learn by measuring.** Every improvement is tested against the previous version in automated matches.
-- **Later: machine learning.** First an NNUE-style neural-network evaluation trained on the engine's own games, and possibly a separate deep reinforcement learning (AlphaZero-style) experiment.
+- **Machine learning.** Since v13 the engine evaluates positions with its own neural network (NNUE). Later possibly a separate deep reinforcement learning (AlphaZero-style) experiment.
 
 ## How the engine works
 
@@ -27,7 +27,13 @@ The project is built step by step: every layer (board, move generation, evaluati
 A score in centipawns from the side to move's point of view (positive = good for the side to move).
 
 - **Material** was the first version: P = 100, N = 320, B = 330, R = 500, Q = 900.
-- **PeSTO piece-square tables with a tapered eval** (current): every piece gets a bonus or penalty depending on its square, with separate tables for the middlegame and the endgame. A game phase value (based on the remaining pieces) blends smoothly between the two, so for example the king stays safe in the middlegame but walks to the center in the endgame. The values come from the well-known PeSTO tables.
+- **PeSTO piece-square tables with a tapered eval** (v3 to v12, still used by the negamax reference search): every piece gets a bonus or penalty depending on its square, with separate tables for the middlegame and the endgame. A game phase value (based on the remaining pieces) blends smoothly between the two, so for example the king stays safe in the middlegame but walks to the center in the endgame. The values come from the well-known PeSTO tables.
+- **NNUE** (current, since v13): a small neural network that is fast enough to run at every leaf of the search.
+  - *Architecture:* `(768 → 1024) × 2 → 1`. The 768 inputs are one per combination of piece color, piece type and square. The position is seen from both sides: each perspective has its own 1024-value hidden layer (the *accumulator*), with the same weights for both. For Black's view, the colors are swapped and the board is flipped vertically. The output layer takes the side to move's accumulator first and the opponent's second.
+  - *Integer arithmetic:* weights and accumulators are 16-bit integers. The hidden values go through a clipped ReLU (0 to 255), and the output is scaled to centipawns: `sum × 400 / (255 × 64)`.
+  - *Incremental updates:* a move changes only a few inputs, so the accumulators are not recalculated. `update` copies the previous pair and adds or subtracts the weight rows of the pieces that moved, were captured, castled or promoted. The search keeps one accumulator pair per ply on a stack, so undoing a move needs no work in the network. Only the root is calculated from scratch.
+  - *SIMD:* `forward_avx` calculates the output with AVX2, 16 values at a time. The plain `forward` gives exactly the same result and is kept as the reference for the tests.
+  - *Training:* the network was trained with [bullet](https://github.com/jw1912/bullet) on data from the Leela Chess Zero project. The weights are in `nets/v13.bin` (about 1.6 MB) and are loaded when the engine starts.
 
 ### 3. Search
 
@@ -58,7 +64,7 @@ The search decides which move to play. It is built in layers, each one adding st
 
 ### 4. UCI and Lichess
 
-`main.cpp` runs the UCI loop: `uci`, `isready`, `ucinewgame` (also clears the transposition table), `position startpos [moves ...]`, `go wtime ... btime ... winc ... binc ...` and `quit`. Every reply is flushed immediately, because through a pipe (as with lichess-bot) the GUI would otherwise wait forever. lichess-bot starts the engine and passes the moves between Lichess and the engine.
+`main.cpp` loads the network and then runs the UCI loop: `uci`, `isready`, `ucinewgame` (also clears the transposition table), `position startpos [moves ...]`, `go wtime ... btime ... winc ... binc ...` and `quit`. Every reply is flushed immediately, because through a pipe (as with lichess-bot) the GUI would otherwise wait forever. lichess-bot starts the engine and passes the moves between Lichess and the engine.
 
 ## Strength progress
 
@@ -77,6 +83,7 @@ Every version is kept as a binary and played against the previous one with [fast
 | v10 | Killer moves and history heuristic (on top of v9). **From here on: Release builds** | v10 vs v8 | 204 (SPRT passed) | 142 / 30 / 32 | +214 ± 46 |
 | — | LMR with the log formula, old time management (not kept as a version) | vs v10 | 320 (SPRT not finished) | 149 / 107 / 64 | +46 ± 32 |
 | v12 | LMR (log-based reduction formula) and soft/hard time limits | v12 vs v10 | 266 (SPRT passed) | 159 / 53 / 54 | +147 ± 40 |
+| v13 | NNUE evaluation (own network, AVX2) instead of PeSTO | v13 vs v12 | 268 (SPRT passed) | 70.15% score | +148 ± 42 |
 
 Some context for these numbers:
 
@@ -106,7 +113,7 @@ How to read this:
 - `UCI_Elo` is an approximation. Limited Stockfish weakens itself partly by choosing worse moves on purpose, which an engine can sometimes exploit, so the number is an estimate, not an exact rating.
 - It is a CCRL-style engine rating. It is not comparable to human FIDE or Lichess ratings, and a Lichess bot rating only reflects games against other bots.
 - All matches run on the same Ubuntu machine. The engine and Stockfish both play stronger on faster hardware (the Mac used for development is about twice as fast), so results from different machines shouldn't be mixed.
-- This is the reference for NNUE: the first network will be measured with the same match against Stockfish at 2200.
+- v12 is the reference for NNUE. v13 has not played this match yet, so its absolute rating is still open: the +148 against v12 comes from self-play at a faster time control and can't simply be added to 2320.
 
 ## Roadmap
 
@@ -117,30 +124,33 @@ The order follows the expected Elo gain per amount of work:
 3. ~~**More move ordering:** killer moves and the history heuristic for quiet moves~~ (done in v10).
 4. **Pruning and reductions:** ~~principal variation search (PVS)~~ and ~~null-move pruning~~ (done in v9), ~~late move reductions (LMR)~~ and ~~soft/hard time limits~~ (done in v12). Later: aspiration windows, futility pruning, SEE.
 5. **Speed:** bitboards with magic bitboards for sliding pieces, and no vector allocations in move generation.
-6. **NNUE:** a small neural-network evaluation trained on positions from the engine's own games.
+6. ~~**NNUE:** a small neural-network evaluation~~ (done in v13).
 
-Known issues to fix before then:
+Known issues:
 
 - `position fen ...` is not supported yet (only `startpos`), so opening books for testing must be PGN, not EPD.
 - If time runs out before depth 1 finishes, the engine answers `bestmove 0000`, which a GUI treats as an illegal move. Depth 1 should always finish, or the first legal move should be played as a fallback.
 - Repetitions on the last ply before quiescence search are not detected (quiescence is entered before the repetition check).
 - Move ordering uses `std::sort`, which doesn't keep moves with equal scores in a fixed order, and GCC (Linux) and Clang (macOS) order them differently. The search is still correct, but node counts differ slightly between the two platforms (for example 2,520,528 vs 2,534,713 nodes to depth 7 in the depth test). `std::stable_sort` would make the search identical everywhere.
 - The killer table has 64 plies and is indexed by the distance from the root, which can exceed 63 in very deep lines. A bounds check is still missing.
+- `bench` doesn't load the network, so its search part and the depth test run with all weights at zero (every position evaluates to 0). Their node counts, signature and depths say nothing about v13 until `bench` loads the net. The eval part still measures the old `evalSmarter`.
+- If the network file can't be loaded, the engine only prints an error to stderr and plays on with an evaluation of 0.
 
 ## Testing
 
-- **Unit tests** (`tests/`, built as the `tests` executable, 678 tests): move generation, FEN parsing, make/undo, null move, attack detection, legal moves, perft, evaluation, search and the UCI move helpers. Expected values come from reference numbers and python-chess. Every test runs in its own child process with a time limit, so a crash or endless loop is reported as `CRASH` / `HANG` without stopping the other tests (uses `fork`, so Linux and macOS only).
+- **Unit tests** (`tests/`, built as the `tests` executable, 708 tests): move generation, FEN parsing, make/undo, null move, attack detection, legal moves, perft, evaluation, NNUE, search and the UCI move helpers. Expected values come from reference numbers and python-chess. Every test runs in its own child process with a time limit, so a crash or endless loop is reported as `CRASH` / `HANG` without stopping the other tests (uses `fork`, so Linux and macOS only).
   - The **negamax** tests compare against reference scores computed with python-chess for the moves and the engine's own `evalSmarter` for the leaves, so they have to be regenerated whenever the evaluation changes.
-  - The **alpha-beta** tests compare against a separate reference search with the same rules (quiescence, repetition, mate and stalemate) but no pruning. Up to depth 3 the engine must return exactly the same score, because null-move pruning never triggers there and PVS, the TT and move ordering never change the result. Deeper tests (depth 4–5, with null-move pruning active) check that mates and free pieces are still found and that the position, its hash and its key history are unchanged after the search.
+  - The **alpha-beta** tests compare against a separate reference search with the same rules (quiescence, repetition, mate and stalemate) but no pruning, which calculates the network from scratch for every position. Up to depth 3 the engine must return exactly the same score, because null-move pruning never triggers there and PVS, the TT and move ordering never change the result. Deeper tests (depth 4–5, with null-move pruning active) check that mates and free pieces are still found and that the position, its hash and its key history are unchanged after the search.
+  - The **NNUE** tests check the input indices, that the incremental update gives exactly the same accumulators as a calculation from scratch (for every kind of move), that `forward_avx` equals `forward`, that a mirrored position gets the same score, and that the weight loader rejects missing files and files of the wrong size.
   - Tested by putting known bugs back in on purpose: a wrong hash restore in `undoNullMove`, a missing undo in PVS and an inverted PVS re-search condition are each caught by 10 to 64 failing tests.
-- **Speed benchmark** (`bench/bench.cpp`, built as the `bench` executable): measures perft speed (and checks the perft counts), search speed (iterative deepening to depth 6 on 8 positions) and evaluation speed. It also prints a **signature**, the total number of search nodes. A pure speedup must not change the signature: if it does, the change also altered what the search does. `--label NAME` appends the result to `bench_results.csv`. Signatures so far (GCC on Linux): v9 1,259,670, v10 1,016,187, v12 609,395. The signature is only comparable on the same platform, because GCC and Clang order moves with equal scores differently (see *Known issues*).
+- **Speed benchmark** (`bench/bench.cpp`, built as the `bench` executable): measures perft speed (and checks the perft counts), search speed (iterative deepening to depth 6 on 8 positions) and evaluation speed. It also prints a **signature**, the total number of search nodes. A pure speedup must not change the signature: if it does, the change also altered what the search does. `--label NAME` appends the result to `bench_results.csv`. Signatures so far (GCC on Linux): v9 1,259,670, v10 1,016,187, v12 609,395 (nothing valid for v13 yet, see *Known issues*). The signature is only comparable on the same platform, because GCC and Clang order moves with equal scores differently (see *Known issues*).
 - **Depth test** (`./build/bench --depth-test`): searches 13 positions the way the engine plays (iterative deepening stopped by the clock, 333 ms per position by default) and reports the depth reached plus the time and nodes needed to reach depth 7. The second number is more precise, because depth only moves in whole steps. `--label NAME` appends the result to `depth_results.csv`. For v12: 10.1 s to depth 7 on the Ubuntu machine, 4.9 s on the Mac (average depth in 333 ms: 7.3 vs 8.2).
 - The CSV files depend on the machine, so they are best kept out of git (in `.gitignore`), with each machine keeping its own.
 - **Strength tests:** fastchess matches between engine versions (see *Strength progress*), and against Stockfish at limited strength.
 
 ## Build
 
-Needs **C++20** and CMake. `CMakeLists.txt` builds in **Release** mode by default, because the engine is several times slower without optimisation.
+Needs **C++20**, CMake and an x86-64 CPU with **AVX2**. `CMakeLists.txt` builds in **Release** mode by default, because the engine is several times slower without optimisation. The engine is compiled with `-march=native`, so a binary may not run on a different CPU.
 
 ```bash
 cmake -S . -B build
@@ -152,6 +162,8 @@ cmake --build build
 ```
 
 If the build folder was ever configured as Debug (some editors do that by default), CMake keeps that setting. Check with `grep CMAKE_BUILD_TYPE build/CMakeCache.txt`, and switch back with `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`. Benchmark binaries for matches must always be Release builds, or the match measures the build type instead of the change.
+
+The path to the `nets` folder is compiled into the engine, so a copied binary (for example in `bins/`) still loads `nets/v13.bin` from this repository. Don't move, rename or overwrite that file while older binaries need it.
 
 Quick check by hand:
 
@@ -207,9 +219,10 @@ include/ and src/
   core/      types, squares, board (64-square array), position (board + game state, FEN, make/undo, null move, attacks, key history), Zobrist keys
   movegen/   pseudo-legal and legal move generation
   perft/     perft for verifying move generation
-  eval/      material and PeSTO tapered evaluation
+  eval/      NNUE (accumulators, forward pass, weight loader), plus the older material and PeSTO tapered evaluations
   search/    negamax (reference), alpha-beta with quiescence, PVS, null-move pruning, move ordering (hash move, MVV-LVA, killers, history), transposition table and repetition detection
   uci/       move <-> text conversion for UCI
+nets/        network weights (v13.bin is the one the engine loads)
 main.cpp     UCI loop with iterative deepening and time management
 tests/       unit tests and the test runner
 bench/       speed benchmark
